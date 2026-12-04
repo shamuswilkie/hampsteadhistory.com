@@ -1,0 +1,227 @@
+// The map's control panel: LiDAR opacity slider, LiDAR / Blend / Walls / Plans buttons,
+// the walls legend, the gear button that shows them on phones, and moving the
+// map buttons out of the panel's way.
+// The panel lives in index.html (#controls-stack), outside the map, so it's set
+// up directly rather than as a Leaflet control. The features it controls are in
+// lidar.js and walls.js.
+
+import { startLidar, startBlend, startOpacity, setLidar, setBlend, setLidarOpacity, saveLidarOpacity } from "./lidar.js";
+import { startWalls, setWalls, legendEntries } from "./walls.js";
+import { startPlans, setPlans } from "./plans.js";
+import { autoClose } from "./utils.js";
+
+const slider = document.getElementById("slider");
+const toolsPanel = document.getElementById("map-tools");
+let legendEl, blendRow;
+
+// LiDAR opacity slider (0-100). Lies flat beside the panel, or stands upright
+// under it on narrow screens (same test as the CSS in app/css/panel.css);
+// it's rebuilt, keeping its value, when the screen turns.
+const narrowScreen = window.matchMedia("(max-width: 600px)");
+let keepSettingsOpen = function () {}; // Set up by setupSettingsToggle()
+
+function buildSlider(start) {
+    const upright = narrowScreen.matches;
+    noUiSlider.create(slider, {
+        range: { min: [0], max: [100] },
+        orientation: upright ? "vertical" : "horizontal",
+        direction: upright ? "rtl" : "ltr",   // Upright: 100 at the top
+        start: [start],
+        step: 1,
+        connect: [true, false],
+        tooltips: true
+    });
+
+    // Update the LiDAR opacity live as the slider moves
+    slider.noUiSlider.on("update", function (values) {
+        setLidarOpacity(parseFloat(values[0]));
+    });
+
+    // Remember the opacity once the user lets go of the slider
+    slider.noUiSlider.on("change", saveLidarOpacity);
+
+    // A long drag still counts as using the controls
+    slider.noUiSlider.on("slide", function () { keepSettingsOpen(); });
+}
+
+function setupSlider() {
+    buildSlider(startOpacity);
+    narrowScreen.addEventListener("change", function () {
+        const value = slider.noUiSlider.get();
+        slider.noUiSlider.destroy();
+        buildSlider(value);
+    });
+}
+
+// Legend rows: three sample stones and a label for each wall status
+function legendHtml() {
+    return legendEntries.map(item => {
+        const c = (item.color || "").trim().toLowerCase();
+        const defaultBorder = (c === "#000000" || c === "black") ? "#FFFFFF" : "#111111";
+        const borderColor = item.outline ?? defaultBorder;
+        const dot = `<span class="legend-dot" style="background-color: ${item.color}; border-color: ${borderColor};"></span>`;
+
+        return `
+            <div class="legend-item">
+                <span class="legend-swatch" style="opacity: ${item.opacity ?? 1};">${dot}${dot}${dot}</span>
+                <span>${item.label}</span>
+            </div>
+        `;
+    }).join("");
+}
+
+// Highlight the chosen button in a row
+function markActive(group, val) {
+    toolsPanel.querySelectorAll(`.control-row[data-group="${group}"] button`).forEach(function (b) {
+        b.classList.toggle("active", b.getAttribute("data-val") === val);
+    });
+}
+
+// Button handlers: change the feature, then update the panel to match
+
+function chooseLidar(val) {
+    setLidar(val);
+    // The slider and Blend row only show while LiDAR is on
+    const on = (val !== "OFF");
+    slider.style.display = on ? "" : "none";
+    blendRow.style.display = on ? "" : "none";
+    markActive("lidar", val);
+}
+
+function chooseBlend(val) {
+    setBlend(val);
+    markActive("blend", val);
+}
+
+function chooseWalls(val) {
+    setWalls(val);
+    legendEl.classList.toggle("visible", val === "COLOR");
+    markActive("walls", val);
+}
+
+function choosePlans(val) {
+    setPlans(val);
+    markActive("plans", val);
+}
+
+// LiDAR / Blend / Walls buttons and the legend
+function setupToolsPanel() {
+    toolsPanel.innerHTML = `
+        <div class="control-row" data-group="lidar">
+            <span class="control-label">LiDAR:</span>
+            <button type="button" data-val="NW">NW</button>
+            <button type="button" data-val="NE">NE</button>
+            <button type="button" data-val="OFF">Off</button>
+        </div>
+        <div class="control-row" data-group="blend">
+            <span class="control-label">Blend:</span>
+            <button type="button" data-val="normal" title="Plain transparency">Normal</button>
+            <button type="button" data-val="multiply" title="Darkens the basemap where the hillshade is dark">Multiply</button>
+            <button type="button" data-val="soft-light" title="Adds relief while keeping the basemap's colors">Soft</button>
+        </div>
+        <div class="control-row" data-group="walls">
+            <span class="control-label">Walls:</span>
+            <button type="button" data-val="MONO">Mono</button>
+            <button type="button" data-val="COLOR">Color</button>
+            <button type="button" data-val="OFF">Off</button>
+        </div>
+        <div class="control-row" data-group="plans">
+            <span class="control-label">Plans:</span>
+            <button type="button" data-val="ALL">All</button>
+            <button type="button" data-val="IMAGES" title="Only plans that have scanned images">w/PNGs</button>
+            <button type="button" data-val="OFF">Off</button>
+        </div>
+        <div class="wall-legend" id="wall-legend">
+            <div class="wall-legend-title">Wall Status</div>
+            ${legendHtml()}
+        </div>
+    `;
+
+    legendEl = toolsPanel.querySelector("#wall-legend");
+    blendRow = toolsPanel.querySelector('.control-row[data-group="blend"]');
+
+    toolsPanel.addEventListener("click", function (e) {
+        e.stopPropagation();
+        const btn = e.target.closest("button");
+        if (!btn) return;
+
+        const group = btn.closest(".control-row").getAttribute("data-group");
+        const val = btn.getAttribute("data-val");
+
+        if (group === "lidar") chooseLidar(val);
+        if (group === "blend") chooseBlend(val);
+        if (group === "walls") chooseWalls(val);
+        if (group === "plans") choosePlans(val);
+    });
+}
+
+// Gear button (phones/small screens only; the CSS hides it on desktop).
+// Opens the slider and panel in its place; like the basemap list, they close
+// on a tap elsewhere or after a pause (see autoClose in utils.js).
+function setupSettingsToggle() {
+    const toggleBtn = document.getElementById("settings-toggle");
+    const stack = document.getElementById("controls-stack");
+
+    function isOpen() {
+        return document.body.classList.contains("settings-open");
+    }
+
+    function setOpen(open) {
+        document.body.classList.toggle("settings-open", open);
+        toggleBtn.setAttribute("aria-expanded", String(open));
+        keepSettingsOpen();
+    }
+
+    keepSettingsOpen = autoClose([stack, toggleBtn], function () { setOpen(false); }, isOpen);
+
+    toggleBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        setOpen(!isOpen());
+    });
+}
+
+// Fitting things around the panel in the top-right corner:
+//   - the map buttons in the bottom-right corner step left when the panel
+//     would cover them (e.g. a phone turned sideways with the legend showing);
+//     base.css moves them by --bump
+//   - the plans' year slider starts below whatever is in that corner (the
+//     panel, or the gear when the panel is closed); plans.css uses --top-right-bottom
+function setupLayoutAroundPanel() {
+    const corner = document.querySelector(".leaflet-bottom.leaflet-right");
+    const gear = document.getElementById("settings-toggle");
+
+    function update() {
+        corner.style.setProperty("--bump", "0px");   // Measure from where they normally sit
+        const bars = [...corner.querySelectorAll(".leaflet-bar")].map(b => b.getBoundingClientRect());
+        const panel = toolsPanel.getBoundingClientRect();
+        const gearBox = gear.getBoundingClientRect();
+        const topRightBottom = panel.width ? panel.bottom : gearBox.width ? gearBox.bottom : 10;
+        document.documentElement.style.setProperty("--top-right-bottom", Math.round(topRightBottom) + "px");
+        if (!bars.length || !panel.width) return;     // Panel closed
+
+        const left = Math.min(...bars.map(r => r.left));
+        const right = Math.max(...bars.map(r => r.right));
+        const top = Math.min(...bars.map(r => r.top));
+        const GAP = 10;
+        const covers = panel.bottom + GAP > top && panel.left - GAP < right && panel.right > left;
+        const shift = right - panel.left + GAP;
+        if (covers && left - shift >= 0) corner.style.setProperty("--bump", shift + "px"); // Only if they still fit on screen
+    }
+
+    // Runs whenever the panel opens, closes or changes size (legend on/off, screen turned)
+    new ResizeObserver(function () { requestAnimationFrame(update); }).observe(toolsPanel);   // After this layout pass
+    window.addEventListener("resize", update);
+}
+
+// Build the panel and apply the saved choices (or the defaults)
+export function setupPanel() {
+    setupSlider();
+    setupToolsPanel();
+    setupSettingsToggle();
+    setupLayoutAroundPanel();
+
+    chooseBlend(startBlend);
+    chooseLidar(startLidar);
+    chooseWalls(startWalls);
+    choosePlans(startPlans);
+}

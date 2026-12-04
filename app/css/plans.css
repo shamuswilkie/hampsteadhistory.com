@@ -1,0 +1,217 @@
+/* Survey plans: year range slider and the plan details card (app/js/plans.js) */
+
+/* ---------- Year range slider ----------
+   Upright down the right-hand side, from under the settings panel (or gear)
+   to above the map buttons. Year marks and the chosen years sit to its left,
+   right on the map. Shown while Plans is on; on phones and small screens it
+   steps aside while the settings are open (the opacity slider uses that space). */
+
+.plan-years {
+    display: none;
+    position: fixed !important;
+    z-index: 800;
+    right: calc(23px + var(--gallery-dock, 0px));   /* Lined up under the gear button */
+    top: calc(var(--top-right-bottom, 54px) + 25px);   /* Set by panel.js */
+    bottom: 205px;                 /* Above the zoom / locate / home buttons */
+    width: 18px !important;
+    height: auto !important;
+}
+
+body.plans-on .plan-years {
+    display: block;
+}
+
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    .plan-years {
+        bottom: 90px;              /* Above the row of map buttons */
+    }
+
+    body.settings-open .plan-years {
+        display: none;
+    }
+}
+
+/* Year marks on the left of the slider instead of the right */
+.plan-years .noUi-pips-vertical {
+    left: auto;
+    right: 100%;
+    width: 60px;
+    padding: 0;
+}
+
+.plan-years .noUi-marker-vertical {
+    left: auto;
+    right: 3px;
+    width: 5px;
+    background: #333;
+}
+
+.plan-years .noUi-marker-vertical.noUi-marker-large {
+    width: 10px;
+}
+
+.plan-years .noUi-value-vertical {
+    left: auto;
+    right: 17px;
+    padding: 0;
+    transform: translateY(-50%);
+    font: 600 11px sans-serif;
+    color: #222;
+    text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;   /* Light halo keeps it readable on busy maps */
+}
+
+.plan-years .noUi-value.near-handle {
+    visibility: hidden;            /* A handle's year label is showing here */
+}
+
+/* The chosen years: bigger, bold, in color, beside each handle */
+.plan-years .noUi-tooltip {
+    right: calc(100% + 12px);
+    border: none;
+    background: none;
+    padding: 0;
+    font: bold 16px sans-serif;
+    color: #b34700;
+    text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 5px #fff;
+}
+
+/* Over dark maps: light text with a dark halo */
+.plan-years.on-dark .noUi-value-vertical {
+    color: #fff;
+    text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 4px #000;
+}
+
+.plan-years.on-dark .noUi-marker-vertical {
+    background: #fff;
+    box-shadow: 0 0 2px #000;
+}
+
+.plan-years.on-dark .noUi-tooltip {
+    color: #ffc233;
+    text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 5px #000;
+}
+
+/* ---------- Plan details card ---------- */
+
+.plan-info {
+    display: none;
+    position: fixed;
+    z-index: 1001;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(340px, calc(100vw - var(--gallery-dock, 0px) - 110px));   /* Clear of the year slider */
+    max-height: 45vh;
+    overflow-y: auto;
+    padding: 8px 10px;
+    background: #fff;
+    border-radius: 4px;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+    font: 13px/1.4 sans-serif;
+    color: #222;
+}
+
+.plan-info.visible {
+    display: block;
+}
+
+/* Stepped out of the way of the open basemap list (plans.js) */
+.plan-info.covered {
+    visibility: hidden;
+}
+
+/* Short card beside the mouse pointer (placed by plans.js) */
+.plan-info.preview {
+    pointer-events: none;
+    z-index: 1002;                 /* Above the docked card */
+}
+
+/* Full card for the chosen plan, docked in the bottom-left corner, above the credits line */
+.plan-info.pinned {
+    left: 10px;
+    bottom: 25px;
+    padding-right: 34px;           /* Room for the close button */
+}
+
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    .plan-info.pinned {
+        bottom: 80px;              /* Above the row of map buttons */
+    }
+}
+
+.plan-info-title {
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.plan-info-owner {
+    color: #555;
+}
+
+.plan-info-plans {
+    margin-top: 6px;
+    border-collapse: collapse;
+}
+
+.plan-info-plans th,
+.plan-info-plans td {
+    padding: 1px 12px 1px 0;
+    text-align: left;
+    vertical-align: top;
+}
+
+.plan-info-plans th {
+    font-weight: 600;
+    color: #555;
+}
+
+.plan-info-more {
+    margin-top: 4px;
+    color: #555;
+    font-style: italic;
+}
+
+.plan-info-close {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: none;
+    font-size: 22px;
+    line-height: 1;
+    color: #555;
+    cursor: pointer;
+}
+
+/* Plan numbers with scanned images, and "View all" (open the gallery) */
+.plan-info-link,
+.plan-info-view-all {
+    color: #1a5fb4;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+.plan-info-link:hover,
+.plan-info-view-all:hover {
+    color: #0b3d7a;
+}
+
+.plan-info-pages {
+    color: #666;
+    font-size: 12px;
+}
+
+.plan-info-view-all {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 4px 0;                /* A taller target for fingers */
+    font-weight: 600;
+}
+
+.plan-info-images {
+    margin-top: 4px;
+    color: #555;
+    font-style: italic;
+}

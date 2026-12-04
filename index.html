@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<!-- Landing page (address: /). History content goes here; the big buttons open
+     the map pages. Styles: assets/site.css. Button pictures: assets/images/ -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hampstead History</title>
+    <meta name="description" content="History and maps of Hampstead, New Hampshire.">
+    <link rel="stylesheet" href="assets/site.css?v=2">
+</head>
+<body>
+
+<header class="site-header">
+    <h1>Hampstead History</h1>
+    <p class="tagline">History and maps of Hampstead, New Hampshire</p>
+</header>
+
+<main>
+    <section class="maps" aria-labelledby="maps-heading">
+        <h2 id="maps-heading">Explore the maps</h2>
+
+        <div class="map-cards">
+            <a class="map-card" href="lidar/" style="background-image: url('assets/images/lidar.jpg');">
+                <span class="map-card-text">
+                    <span class="map-card-title">LiDAR Map</span>
+                    <span class="map-card-description">Bare-earth terrain from 2022 LiDAR</span>
+                </span>
+            </a>
+
+            <a class="map-card" href="plans/" style="background-image: url('assets/images/plans.jpg');">
+                <span class="map-card-text">
+                    <span class="map-card-title">Plans Map</span>
+                    <span class="map-card-description">Hampstead survey plans since 1911</span>
+                </span>
+            </a>
+
+            <a class="map-card" href="map/" style="background-image: url('assets/images/map.jpg');">
+                <span class="map-card-text">
+                    <span class="map-card-title">Basic Map</span>
+                    <span class="map-card-description">Aerial imagery, topo/terrain, and other maps with overlay data</span>
+                </span>
+            </a>
+        </div>
+    </section>
+
+    <!-- History content will go here -->
+</main>
+
+<footer class="site-footer">
+    <p>Button pictures: NH GRANIT (2022 LiDAR hillshade; 2021/2022 and 1962 aerial photography).</p>
+</footer>
+
+</body>
+</html>

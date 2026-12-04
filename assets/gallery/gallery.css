@@ -1,0 +1,422 @@
+/* Image gallery for the whole site: see assets/gallery/gallery.js */
+
+.gallery {
+    position: fixed;
+    z-index: 1500;                 /* Above the map and its controls */
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    background: #1d1d1d;
+    color: #eee;
+    font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.gallery[hidden] {
+    display: none;
+}
+
+/* Docked down the right-hand side (wide screens) */
+.gallery.docked {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--gallery-width, 45vw);
+    box-shadow: -2px 0 10px rgba(0, 0, 0, 0.35);
+}
+
+/* Over the whole page (phones, or when chosen) */
+.gallery.floating,
+.gallery:fullscreen {
+    inset: 0;
+    width: auto;
+}
+
+/* Drag handle on the docked panel's left edge */
+.gallery-resize {
+    display: none;
+}
+
+.gallery.docked .gallery-resize {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -4px;
+    width: 9px;
+    z-index: 20;
+    cursor: ew-resize;
+    touch-action: none;
+}
+
+.gallery.resizing {
+    user-select: none;
+}
+
+/* ---------- Top bar ---------- */
+
+.gallery-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 14px;
+    background: #2a2a2a;
+    border-bottom: 1px solid #3a3a3a;
+}
+
+.gallery-heading {
+    flex: 1;
+    min-width: 0;
+}
+
+.gallery-title {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.gallery-caption {
+    font-size: 12px;
+    color: #bbb;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.gallery-buttons {
+    display: flex;
+    gap: 2px;
+}
+
+.gallery-buttons button,
+.gallery-buttons a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: #eee;
+    cursor: pointer;
+}
+
+.gallery-buttons button:hover,
+.gallery-buttons a:hover {
+    background: #444;
+}
+
+.gallery-buttons [hidden] {
+    display: none;
+}
+
+.gallery-buttons .unavailable {
+    visibility: hidden;
+}
+
+.gallery-buttons svg {
+    width: 22px;
+    height: 22px;
+}
+
+/* Tile size slider (tiles only) */
+.gallery-tile-size {
+    display: flex;
+    align-items: center;
+}
+
+.gallery-tile-size[hidden] {
+    display: none;
+}
+
+.gallery-tile-size input {
+    width: 110px;
+    accent-color: #4da3ff;
+}
+
+.gallery-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+
+/* ---------- Body: tiles, or one big image ---------- */
+
+.gallery-body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+}
+
+.gallery-tiles,
+.gallery-single {
+    position: absolute;
+    inset: 0;
+}
+
+/* Tiles: rows of thumbnails at their true shape, all as tall as the slider says */
+.gallery-tiles {
+    display: none;
+    overflow-y: auto;
+    padding: 12px;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 12px;
+}
+
+.gallery[data-layout="tiles"] .gallery-tiles {
+    display: flex;
+}
+
+.gallery[data-layout="tiles"] .gallery-single {
+    display: none;
+}
+
+.gallery-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: min-content;            /* As wide as its picture */
+    padding: 6px;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    background: #2c2c2c;
+    color: #ddd;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.gallery-tile:hover,
+.gallery-tile:focus-visible {
+    border-color: #777;
+}
+
+.gallery-tile.current {
+    border-color: #4da3ff;
+}
+
+.gallery-tile img {
+    display: block;
+    height: var(--tile-size, 200px);
+    width: auto;
+    max-width: none;
+    border-radius: 2px;
+}
+
+.gallery-tile span {
+    width: 0;                      /* The caption doesn't widen the tile */
+    min-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* One big image, with the thumbnail ribbon under it */
+.gallery-single {
+    display: flex;
+    flex-direction: column;
+}
+
+.gallery-stage-area {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+}
+
+.gallery-stage {
+    position: absolute;
+    inset: 0;
+}
+
+.gallery-error {
+    padding: 20px;
+    color: #ccc;
+}
+
+.gallery .viewer-container {
+    background: #1d1d1d;
+}
+
+/* Big arrows either side of the image */
+.gallery-arrow {
+    position: absolute;
+    top: 50%;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 72px;
+    margin-top: -36px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.5);
+    color: #fff;
+    cursor: pointer;
+}
+
+.gallery-arrow:hover {
+    background: rgba(0, 0, 0, 0.75);
+}
+
+.gallery-arrow[hidden] {
+    display: none;
+}
+
+.gallery-arrow svg {
+    width: 36px;
+    height: 36px;
+}
+
+.gallery-prev {
+    left: 8px;
+}
+
+.gallery-next {
+    right: 8px;
+}
+
+/* Zoom, fit, actual size and rotate buttons, over the bottom of the image */
+.gallery-tools {
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    z-index: 10;
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    transform: translateX(-50%);
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.6);
+}
+
+.gallery-tools button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: #fff;
+    cursor: pointer;
+}
+
+.gallery-tools button:hover {
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.gallery-tools svg {
+    width: 28px;
+    height: 28px;
+}
+
+.gallery-text-button {
+    font: 600 16px system-ui, sans-serif;
+}
+
+/* Thumbnail ribbon: true shapes, scrolls sideways, top edge drags to resize */
+.gallery-ribbon {
+    position: relative;
+    flex: 0 0 var(--ribbon-height, 130px);
+    min-height: 0;
+    background: #141414;
+    border-top: 1px solid #3a3a3a;
+}
+
+.gallery-ribbon[hidden] {
+    display: none;
+}
+
+.gallery-ribbon-resize {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -5px;
+    height: 10px;
+    z-index: 11;
+    cursor: ns-resize;
+    touch-action: none;
+}
+
+.gallery-ribbon-resize::after {    /* Grip */
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 3px;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 2px;
+    background: #666;
+}
+
+.gallery-ribbon-strip {
+    display: flex;
+    gap: 8px;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 10px 10px 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.gallery-thumb {
+    flex: 0 0 auto;
+    height: 100%;
+    padding: 0;
+    border: 3px solid transparent;
+    border-radius: 4px;
+    background: none;
+    cursor: pointer;
+    opacity: 0.75;
+}
+
+.gallery-thumb:hover {
+    opacity: 1;
+}
+
+.gallery-thumb.current {
+    border-color: #4da3ff;
+    opacity: 1;
+}
+
+.gallery-thumb img {
+    display: block;
+    height: 100%;
+    width: auto;
+    max-width: none;
+    border-radius: 1px;
+}
+
+/* Phones and small screens: no docking, bigger buttons */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    .gallery-dock-button {
+        display: none !important;
+    }
+
+    .gallery-buttons button,
+    .gallery-buttons a {
+        width: 42px;
+        height: 42px;
+    }
+
+    .gallery-tools button {
+        width: 48px;
+        height: 48px;
+    }
+
+    .gallery-ribbon-resize {
+        top: -9px;
+        height: 18px;                  /* Easier to grab with a finger */
+    }
+}

@@ -1,0 +1,137 @@
+/* Page basics: the map fills the whole window */
+
+html, body {
+    height: 100%;
+    margin: 0;
+}
+
+#map {
+    width: 100%;
+    height: 100%;
+}
+
+/* Room for the image gallery when it's docked beside the map (assets/gallery/);
+   the controls fixed to the right edge move over by the same amount */
+body.gallery-docked #map {
+    width: calc(100% - var(--gallery-dock, 0px));
+}
+
+/* Home button (bottom right, below "show me where I am"); see app/js/map.js */
+.home-button {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    color: #333;
+}
+
+.home-button svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* Look shared by the map's sliders (LiDAR opacity, plan years) */
+.map-slider {
+    background: #fff !important;
+    border: 1px solid #d3d3d3 !important;
+    border-radius: 4px !important;
+    box-shadow: inset 0 1px 1px #f0f0f0, 0 3px 6px -5px #bbb !important;
+    font-family: sans-serif;       /* Same font as the settings panel */
+    font-size: 12px;
+}
+
+/* "Show me where I am" arrow: centered at any button size
+   (the plugin's own style only centers it in the standard 30px button) */
+.leaflet-control-locate a {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+}
+
+.leaflet-control-locate a .leaflet-control-locate-location-arrow,
+.leaflet-control-locate a .leaflet-control-locate-spinner {
+    margin: 0;
+}
+
+/* Map buttons in the bottom-right corner step left when the settings panel
+   would cover them; app/js/panel.js sets --bump to the distance needed */
+.leaflet-bottom.leaflet-right .leaflet-bar {
+    transform: translateX(calc(-1 * var(--bump, 0px)));
+}
+
+/* Touch screens: bigger map buttons and basemap list rows, easier to tap */
+@media (hover: none) and (pointer: coarse) {
+    .leaflet-touch .leaflet-bar a {
+        width: 40px;
+        height: 40px;
+        line-height: 40px;
+    }
+
+    .leaflet-touch .leaflet-control-zoom-in,
+    .leaflet-touch .leaflet-control-zoom-out {
+        font-size: 24px;
+    }
+
+    .leaflet-touch .leaflet-control-layers-base label {
+        padding: 5px 0;
+        font-size: 15px;
+    }
+
+    .leaflet-touch .leaflet-control-layers-base input {
+        width: 18px;
+        height: 18px;
+    }
+
+    .home-button svg {
+        width: 22px;
+        height: 22px;
+    }
+}
+
+/* Phones and small screens (same test as the gear button in panel.css):
+   the map buttons sit in one row along the bottom, left to right
+   - +, home, "show me where I am", with the credits line below them.
+   A row takes far less height than a stack, so the settings panel has room. */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    .leaflet-bottom.leaflet-right {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        align-items: flex-end;
+        max-width: 100%;
+    }
+
+    .leaflet-bottom.leaflet-right .leaflet-control-zoom   { order: 1; }
+    .leaflet-bottom.leaflet-right .home-control           { order: 2; }
+    .leaflet-bottom.leaflet-right .leaflet-control-locate { order: 3; }
+
+    .leaflet-bottom.leaflet-right .leaflet-control-attribution {
+        order: 4;
+        flex: 0 0 100%;            /* Credits get their own line under the buttons */
+        max-width: 100% !important; /* (Esri sets a narrower width that kept them on the buttons' line) */
+        box-sizing: border-box;
+        text-align: right;
+    }
+
+    .leaflet-bottom.leaflet-right .leaflet-control {
+        float: none;
+        clear: none;
+    }
+
+    /* Zoom: - on the left, + on the right, side by side */
+    .leaflet-control-zoom {
+        display: flex;
+        flex-direction: row-reverse;
+    }
+
+    .leaflet-bar .leaflet-control-zoom-in,
+    .leaflet-touch .leaflet-bar .leaflet-control-zoom-in {
+        border-bottom: none;
+        border-left: 1px solid #ccc;
+        border-radius: 0 4px 4px 0;
+    }
+
+    .leaflet-bar .leaflet-control-zoom-out,
+    .leaflet-touch .leaflet-bar .leaflet-control-zoom-out {
+        border-radius: 4px 0 0 4px;
+    }
+}

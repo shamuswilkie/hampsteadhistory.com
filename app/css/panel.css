@@ -1,0 +1,207 @@
+/* Map controls: LiDAR opacity slider, LiDAR/Blend/Walls panel, gear button
+ *
+ * One layout for every screen: the panel in the top-right corner, the slider
+ * between it and the basemap button. Phones and small screens differ only in:
+ *   - the gear button stands in for both until tapped (the panel then opens in
+ *     its place, like the basemap list does), and the controls are bigger;
+ *   - on narrow screens (phones held upright) there isn't room for the slider
+ *     beside the panel, so it stands upright under the panel instead.
+ * The map buttons in the bottom-right corner step left when the panel would
+ * cover them (see app/js/panel.js).
+ */
+
+/* ---------- Controls row: slider + panel ---------- */
+
+.controls-stack {
+    position: fixed;
+    top: 10px;
+    bottom: 10px;                  /* The panel scrolls rather than running off a short screen */
+    left: 60px;                    /* Clear of the basemap button */
+    right: calc(10px + var(--gallery-dock, 0px));   /* Clear of a docked image gallery */
+    z-index: 900;                  /* Above the map, below Leaflet's controls (1000) so the basemap list opens on top */
+    display: flex;
+    flex-direction: row;           /* Slider on the left, panel in the corner */
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 12px;
+    pointer-events: none;          /* Only the slider and panel themselves take clicks */
+}
+
+.lidar-slider {
+    flex: 1 1 auto;
+    width: auto !important;
+    height: 18px !important;
+    margin: 11px 10px 0 20px;      /* Lines up with the panel's LiDAR row; room for the handle at each end */
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    pointer-events: auto !important;
+}
+
+/* Opacity value bubble sits under the handle instead of above it */
+.controls-stack .lidar-slider.noUi-horizontal .noUi-tooltip {
+    bottom: auto;
+    top: 120%;
+}
+
+/* ---------- Panel (LiDAR / Blend / Walls buttons and the walls legend) ---------- */
+
+.lidar-toggle {
+    position: relative;
+    z-index: 1002;                 /* Keeps buttons above slider touch targets */
+    box-sizing: border-box;
+    max-height: 100%;              /* Scrolls if taller than the screen allows */
+    min-height: 0;
+    overflow-y: auto;
+    background: #fff;
+    padding: 8px 10px;
+    border-radius: 4px;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+    font-family: sans-serif;
+    font-size: 12px;
+    min-width: 215px;
+    flex: 0 0 auto;
+    pointer-events: auto !important;
+}
+
+.lidar-toggle .control-row {
+    display: grid;
+    grid-template-columns: 46px repeat(3, 1fr);
+    align-items: center;
+    gap: 5px;
+}
+
+/* Rows are spaced like the buttons within them, except that Blend sits
+   right under LiDAR, since the two work together */
+.lidar-toggle .control-row + .control-row {
+    margin-top: 5px;
+}
+
+.lidar-toggle .control-row[data-group="blend"] {
+    margin-top: 2px;
+}
+
+.lidar-toggle .control-label {
+    font-weight: 600;
+    color: #333;
+}
+
+.lidar-toggle button {
+    width: 100%;
+    text-align: center;
+    border: 1px solid #ccc;
+    background: #f8f8f8;
+    padding: 4px 6px;
+    cursor: pointer;
+    border-radius: 3px;
+    font-size: 11px;
+    pointer-events: auto !important;
+}
+
+.lidar-toggle button.active {
+    background: #2b579a;
+    color: #fff;
+    border-color: #2b579a;
+    font-weight: bold;
+}
+
+/* ---------- Gear button ---------- */
+
+.settings-toggle {
+    display: none;                 /* Desktop: the controls are always showing, no gear */
+}
+
+/* ---------- Phones and small screens (same test as app/js/utils.js) ---------- */
+
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    .settings-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: fixed;
+        top: 10px;
+        right: calc(10px + var(--gallery-dock, 0px));
+        z-index: 1003;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: none;
+        border-radius: 4px;
+        background: #fff;
+        color: #333;
+        box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+        cursor: pointer;
+    }
+
+    .settings-toggle svg {
+        width: 26px;
+        height: 26px;
+    }
+
+    /* Gear tapped: the gear goes and the slider and panel show, the panel in
+       the gear's corner. A tap elsewhere or a pause closes them again. */
+    .controls-stack {
+        display: none;
+    }
+
+    body.settings-open .controls-stack {
+        display: flex;
+    }
+
+    body.settings-open .settings-toggle {
+        display: none;
+    }
+
+    /* Bigger buttons and text for fingers (about 40px tall) */
+    .lidar-toggle {
+        min-width: 0;
+        padding: 10px;
+        font-size: 13px;
+    }
+
+    .lidar-toggle .control-row {
+        grid-template-columns: 50px repeat(3, minmax(60px, 1fr));
+    }
+
+    .lidar-toggle button {
+        min-height: 40px;
+        font-size: 13px;
+        border-radius: 4px;
+    }
+
+    .lidar-toggle .wall-legend {   /* More specific than walls.css, which loads after this file */
+        font-size: 13px;
+        line-height: 1.6;
+    }
+
+    .lidar-slider {
+        margin-top: 21px;          /* Lines up with the taller LiDAR row */
+    }
+}
+
+/* ---------- Narrow screens (phones held upright; same test as app/js/panel.js) ----------
+   The slider stands upright under the panel, down the right-hand side,
+   stopping above the map buttons along the bottom. */
+
+@media (max-width: 600px) {
+    .controls-stack {
+        bottom: 80px;              /* Just above the row of map buttons and the credits line */
+        flex-direction: column;
+        align-items: flex-end;
+        justify-content: flex-start;
+    }
+
+    .lidar-toggle {
+        order: -1;                 /* Panel first (in the corner), slider under it */
+        flex: 0 1 auto;            /* Gets shorter (and scrolls) to leave room for the slider */
+    }
+
+    .controls-stack .lidar-slider {
+        flex: 1 1 auto;
+        width: 18px !important;
+        height: auto !important;
+        min-height: 100px;         /* Fills the space down to the map buttons; the panel */
+                                   /* scrolls before the slider gets shorter than this    */
+        margin: 15px 12px 5px 0;   /* Room for the handle at each end */
+    }
+}

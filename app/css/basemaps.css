@@ -1,0 +1,15 @@
+/* ---------- Basemap list category headings ---------- */
+
+.basemap-group-header {
+    font-weight: 600;
+    color: #333;
+    margin: 6px 0 2px;
+    padding-top: 6px;
+    border-top: 1px solid #ddd;
+}
+
+.basemap-group-header:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+}
