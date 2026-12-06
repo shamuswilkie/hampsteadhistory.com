@@ -2,7 +2,9 @@
 // Each wall is drawn as a row of touching round "stones": a dotted line whose
 // dots are as wide as their spacing. Sparse walls (Sparse: true in the data)
 // have a half-stone gap between stones. A second, slightly larger dark dot drawn
-// underneath each stone gives it an outline. "Not There" (and "Not There Assumed") walls are drawn solid
+// underneath each stone gives it an outline. Small stones (zoomed out) get a
+// thin, see-through outline instead, so the dark doesn't swamp the stone's
+// color (yellow and white walls looked black). "Not There" (and "Not There Assumed") walls are drawn solid
 // on their own layer, and that whole layer is faded (see restyleWalls).
 // The Mono/Color/Off buttons and the legend are in panel.js.
 
@@ -75,10 +77,18 @@ function isNotThere(feature) {
 
 // Style shared by the stones and their outlines: round dots spaced one stone
 // apart (touching), or one and a half apart for sparse walls
+// Below this diameter (pixels) a stone's outline is thin and see-through
+const SMALL_STONE_PX = 6;
+
 function stoneStyle(feature, isOutline) {
     const d = getStoneDiameter();
     const spacing = feature.properties.Sparse === true ? d * 1.5 : d;
-    const rim = Math.max(1, d * 0.2);             // Outline thickness
+    const small = d < SMALL_STONE_PX;
+    // Outline: a ring of "rim" pixels around a stone "inner" wide. Small
+    // stones: the whole stone, with half a pixel of half-dark around it
+    const rim = small ? 0.5 : Math.max(1, d * 0.2);
+    const inner = small ? d : Math.max(0.5, d - rim);
+    const rimOpacity = small ? 0.5 : 1;
     const color = StonewallColor(feature.properties.STATUS);
     const isBlack = (color === "black" || color === "#000000");
 
@@ -89,17 +99,17 @@ function stoneStyle(feature, isOutline) {
     // the matches show); the others turn gray (ghost) or go (hide)
     const found = searchState(feature.properties, "walls");
     const how = searchMode();
-    let opacity = 1, outlineWeight = d + rim, stoneColor = color;
+    let opacity = 1, outlineWeight = small ? d + 2 * rim : d + rim, stoneColor = color;
     if (found === "match") { outlineColor = HIGHLIGHT.match.edge; outlineWeight = d + Math.max(3, d * 0.6); }
     if (found === "other" && how === "ghost") { stoneColor = "#BDBDBD"; outlineColor = "#7A7A7A"; opacity = 0.7; }
     if (found === "other" && how === "hide") opacity = 0;
 
     return {
         color: isOutline ? outlineColor : stoneColor,
-        weight: isOutline ? outlineWeight : Math.max(0.5, d - rim), // Dot sizes
+        weight: isOutline ? outlineWeight : inner,  // Dot sizes
         dashArray: `0, ${spacing}`,              // Zero-length dashes = dots, spacing apart
         lineCap: "round",
-        opacity: opacity,
+        opacity: isOutline && found !== "match" ? opacity * rimOpacity : opacity,
         interactive: false                       // No mouse hit-testing
     };
 }

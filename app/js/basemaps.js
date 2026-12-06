@@ -57,7 +57,11 @@ export function nhImageLayer(service, attribution, options) {
         format: "jpgpng",
         bounds: NH_BOUNDS,
         tileSize: 512,     // Larger tiles: about a quarter as many requests as 256px tiles
-        maxZoom: 20
+        maxZoom: 20,
+        // The server draws each tile on request, which is slow: ask only once a
+        // zoom has finished, not for every in-between level on the way
+        updateWhenZooming: false,
+        keepBuffer: 3
     }, options));
 }
 
