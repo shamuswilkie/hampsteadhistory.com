@@ -29,7 +29,7 @@ env:
   SFTP_HOST: wilkie.hampsteadhistory.com
   SFTP_PORT: "22"
   SFTP_USER: shamuswilkie
-  REMOTE_DIR: /public_html
+  REMOTE_DIR: public_html   # In the login folder (no leading /)
 
 jobs:
   deploy:
@@ -45,12 +45,22 @@ jobs:
       - name: Install lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
 
+      - name: Check the site folder on the server
+        env:
+          LFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
+        run: |
+          if [ -z "$LFTP_PASSWORD" ]; then echo "The SFTP_PASSWORD secret isn't set"; exit 1; fi
+          if ! lftp --env-password -u "$SFTP_USER" "sftp://$SFTP_HOST:$SFTP_PORT" -e "set sftp:auto-confirm yes; set net:max-retries 2; set cmd:fail-exit yes; cd \"$REMOTE_DIR\"; pwd; bye"; then
+            echo "::error::No folder \"$REMOTE_DIR\" on the server. The login folder holds:"
+            lftp --env-password -u "$SFTP_USER" "sftp://$SFTP_HOST:$SFTP_PORT" -e "set sftp:auto-confirm yes; pwd; cls -1 --classify; bye"
+            exit 1
+          fi
+
       - name: Upload
         env:
           LFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
           DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
         run: |
-          if [ -z "$LFTP_PASSWORD" ]; then echo "The SFTP_PASSWORD secret isn't set"; exit 1; fi
           lftp --env-password -u "$SFTP_USER" "sftp://$SFTP_HOST:$SFTP_PORT" <<LFTP
           set sftp:auto-confirm yes
           set net:max-retries 3
