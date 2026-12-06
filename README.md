@@ -97,8 +97,8 @@ behind hampsteadhistory.com) by its own workflow:
 1. Copy this repo's files to `hampsteadhistory.com` (everything but `.github`;
    that repo keeps its own `CNAME` and `.github/workflows/deploy.yml`).
 2. In `hampsteadhistory.com` on GitHub: Actions > "Deploy to live server" >
-   Run workflow. It uploads over SFTP only the files changed since the last
-   upload (`tools/restore_mtimes.py` gives files their commit times so it can
-   tell), and deletes files the site no longer has, apart from the server's own
+   Run workflow. It uploads over SFTP the files whose size or date differs from
+   the server's copy (`tools/restore_mtimes.py` gives files their commit times,
+   and the server copies get the same dates), and deletes files the site no longer has, apart from the server's own
    (`.htaccess`, `.well-known`, `cgi-bin`…). "Dry run" lists the changes without
    making them. The password is the `SFTP_PASSWORD` secret in that repo.

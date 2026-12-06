@@ -1,7 +1,9 @@
 # Deploy: uploads the site to the live server (hampsteadhistory.com) over SFTP.
 #
 # Run it from GitHub: Actions tab > "Deploy to live server" > Run workflow.
-# Only files changed since they were last uploaded are sent. Files on the
+# A file is sent when its size or date differs from the server's copy; lftp
+# then gives the server copy the same date (the file's last commit, see
+# tools/restore_mtimes.py), so later runs send only what changed. Files on the
 # server that are no longer in the site are deleted, except the server's own
 # (.htaccess, .well-known, cgi-bin...). Tick "Dry run" to see what would be
 # uploaded and deleted without changing anything.
@@ -54,7 +56,7 @@ jobs:
           set net:max-retries 3
           set net:timeout 30
           set cmd:fail-exit yes
-          mirror --reverse --only-newer --delete --verbose --parallel=4 $DRY_RUN \
+          mirror --reverse --delete --verbose --parallel=4 $DRY_RUN \
             --exclude-glob .git/ \
             --exclude-glob .github/ \
             --exclude-glob .gitignore \
