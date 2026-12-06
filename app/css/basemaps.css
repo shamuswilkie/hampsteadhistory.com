@@ -13,3 +13,103 @@
     padding-top: 0;
     border-top: none;
 }
+
+/* ---------- Basemap list rows (basemaps.js) ---------- */
+
+.basemap-control .leaflet-control-layers-list { overflow-y: auto; }
+
+.basemap-row { display: block; cursor: pointer; }
+
+.basemap-overlay {
+    display: block;
+    font-weight: 600;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid #ddd;
+    cursor: pointer;
+}
+
+/* The basemaps showing, at the top, in stacking order */
+.basemap-stack {
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    border-bottom: 2px solid #999;
+}
+
+.basemap-stack-row { padding: 3px 0; }
+.basemap-stack-row + .basemap-stack-row { border-top: 1px dotted #ddd; }
+
+.basemap-stack-top { display: flex; align-items: center; gap: 3px; }
+.basemap-stack-top .basemap-row { flex: 1 1 auto; }
+
+/* Grip to drag a basemap up or down the stack */
+.basemap-grip {
+    flex: 0 0 auto;
+    width: 18px;
+    font-size: 16px;
+    line-height: 20px;
+    text-align: center;
+    color: #888;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+.basemap-grip:hover { color: #333; }
+
+.basemap-stack-row.basemap-dragging {
+    position: relative;
+    z-index: 1;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    border-radius: 4px;
+    cursor: grabbing;
+}
+.basemap-stack-row.basemap-dragging .basemap-grip { cursor: grabbing; color: #333; }
+
+/* While a see-through slider is held, only the stack shows */
+.basemap-adjusting .leaflet-control-layers-base { display: none; }
+.basemap-adjusting .basemap-stack { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+
+.basemap-opacity { display: flex; align-items: center; gap: 8px; padding: 2px 0 0 41px; }
+.basemap-solid { padding: 2px 0 0 41px; font-size: 11px; color: #777; }
+
+/* Small slider in the see-through style of the map's sliders (base.css) */
+.basemap-opacity input[type="range"] {
+    flex: 1 1 auto;
+    min-width: 120px;
+    height: 6px;
+    margin: 6px 0;
+    -webkit-appearance: none;
+    appearance: none;
+    background: #ddd;
+    border: 1px solid #bbb;
+    border-radius: 3px;
+    cursor: pointer;
+}
+.basemap-opacity input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid #333;
+}
+.basemap-opacity input[type="range"]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid #333;
+}
+
+.basemap-opacity-value {
+    min-width: 36px;
+    text-align: right;
+    font: bold 13px sans-serif;
+    color: #b34700;
+}
+
+@media (hover: none) and (pointer: coarse) {
+    .basemap-grip { width: 28px; font-size: 22px; line-height: 28px; }
+    .basemap-opacity input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; }
+}

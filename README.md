@@ -14,6 +14,7 @@ The site's main page is a landing page (history content and big buttons into the
 | `map/index.html` | `/map/` | The full map, every feature (preset `full`) |
 | `lidar/index.html` | `/lidar/` | Preset `lidar`: ArcGIS Navigation, LiDAR NW, Normal blend, walls off |
 | `plans/index.html` | `/plans/` | Preset `plans`: ArcGIS Imagery, survey plans on, LiDAR and walls off |
+| `edit/index.html` | `/edit/` | The editor for walls and plans (preset `edit`; not linked from the site). See "Editing the walls and plans" below |
 
 | File | What it holds |
 |---|---|
@@ -23,11 +24,15 @@ The site's main page is a landing page (history content and big buttons into the
 | `app/js/settings.js` | Saved settings: each page remembers its own choices; the map position is shared |
 | `app/js/utils.js` | Small shared helpers (`fetchJSON`; closing pop-out panels on a tap elsewhere or a pause) |
 | `app/js/map.js` | The map, saved view, zoom / "show me where I am" / home buttons |
-| `app/js/basemaps.js` | Grouped basemap list (Basic, Satellite/Aerial, Topo/Terrain), NH GRANIT layer helper |
+| `app/js/basemaps.js` | Grouped basemap list (Basic, Satellite/Aerial, Topo/Terrain), NH GRANIT layer helper. "Overlay basemaps" stacks several: ticked ones move to the top, in drawing order (drag the ⠿ grip to reorder), each above the bottom one with a see-through slider (0–100%). Unticking Overlay keeps the bottom one |
 | `app/js/lidar.js` | NH GRANIT LiDAR hillshade (NW/NE), opacity, blend mode |
 | `app/js/walls.js` | Stone walls drawn by survey status (Mono or Color), legend entries |
 | `app/js/plans.js` | Survey plans: outlines, the year range slider and the plan details card |
 | `app/js/panel.js` | Opacity slider, LiDAR/Blend/Walls/Plans buttons, phone gear button, fitting the map buttons and year slider around the panel |
+| `app/js/highlight.js` | The shared highlight colors: orange under the mouse, blue when chosen; bright edge with a see-through middle for see-through features (plans), a darker solid middle for solid ones (markers) |
+| `app/js/markers.js` | Town boundary markers and the town line drawn through them; their details card and photos (double-click: gallery) |
+| `tools/build_photo_copies.py` | Makes website copies of the photos in `assets/images/TownBoundaryMarkers/` and lists them in `app/data/Photos.json` (run by the GitHub Action) |
+| `app/js/edit.js` | The editor (only on `/edit/`): selecting, editing, snapping, drawing, the details form and its rules, "Check all", saving to your folder with backups. Uses Leaflet-Geoman (MIT) |
 | `app/js/offline.js` | Starts `sw.js` |
 | `app/js/loading.js` | "Loading map…" / "Loading imagery…" notice |
 | `app/css/` | Styles, split the same way |
@@ -49,6 +54,24 @@ The site's main page is a landing page (history content and big buttons into the
 
 Future ideas and fixes are listed in [IDEAS.md](IDEAS.md).
 
+## Editing the walls and plans
+
+Open `/edit/` in **Chrome or Edge** on a computer (other browsers can edit, but Save downloads the files instead).
+
+1. **Choose folder…** and pick your website folder (`C:\HampsteadHistoryWebsite`), then allow editing. The walls and plans are then read from its `app/data/`. The browser remembers the folder; on a later visit click **Reconnect folder**.
+2. **Editing:** picks Walls or Plans. The settings panel still turns layers on and off (the year slider filters plans).
+3. Walls or plans under the mouse light up orange; click one to edit it. Its name shows with icon buttons on the right: **Undo** (Ctrl+Z, steps back through its changes), **Revert** (undoes all of them), **Delete** and **Done** (Esc).
+   - Drag a point to move it. It snaps to nearby points and edges of the walls and plans on show, when zoomed in to 15 or closer; while dragging or drawing, the points of the wall or plan nearby show faintly.
+   - Drag a **+** between two points to add a point.
+   - Click a point (it turns red) and press **Delete** (or Backspace, or the Delete button), or right-click it, to delete it. With no point picked, Delete removes the whole wall or plan, after asking.
+   - On a wall, click the **+** just past either end to add points to that end (double-click the last one).
+   - The form below edits its details; problems show in red.
+4. **New:** the **+** beside the Editing list draws a new wall or plan: click to add points, double-click to finish (Esc or the same button cancels).
+5. **Check all** lists every wall or plan that breaks the rules; click one to go to it.
+6. **Save** writes every changed file. Changed walls and plans must pass their rules first. The old file is kept first in `app/data/backups/` with the date and time in its name. Wall MILES are worked out for changed walls (and any with none).
+
+Unsaved changes are kept in the browser, so closing the page loses nothing; **Discard all** undoes them. After saving, publish as usual (push to the sandbox, then copy to the live site). If you edit in GIS instead, copy the file back into `app/data/` before editing here again.
+
 ## Adding plan images
 
 1. Put the scan in `assets/images/plans/`, named by its plan number as it appears in the plans data (`D-12345.png`). Case, spaces, dashes and brackets don't matter. A multi-page plan gets one file per page: `D-12345-pg1of3.png`, `D-12345-pg2of3.png`, …
@@ -64,3 +87,18 @@ When any file in `app/` changes, bump `VERSION` in `app/boot.js` so browsers fet
 `sw.js` has its own `VERSION`; bump it only to clear the stored site files (stored tiles are kept). Browsers check `sw.js` for changes on every visit.
 
 Pages load data with `fetch`, so open them through a web server rather than as `file://`.
+
+## Going live
+
+This repo (hampsteadhistory-sandbox) is the test site. The live site is the
+`hampsteadhistory.com` repo, uploaded to the live server (the friend's server
+behind hampsteadhistory.com) by its own workflow:
+
+1. Copy this repo's files to `hampsteadhistory.com` (everything but `.github`;
+   that repo keeps its own `CNAME` and `.github/workflows/deploy.yml`).
+2. In `hampsteadhistory.com` on GitHub: Actions > "Deploy to live server" >
+   Run workflow. It uploads over SFTP only the files changed since the last
+   upload (`tools/restore_mtimes.py` gives files their commit times so it can
+   tell), and deletes files the site no longer has, apart from the server's own
+   (`.htaccess`, `.well-known`, `cgi-bin`…). "Dry run" lists the changes without
+   making them. The password is the `SFTP_PASSWORD` secret in that repo.

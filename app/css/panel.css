@@ -30,18 +30,18 @@
 .lidar-slider {
     flex: 1 1 auto;
     width: auto !important;
-    height: 18px !important;
-    margin: 11px 10px 0 20px;      /* Lines up with the panel's LiDAR row; room for the handle at each end */
+    height: 10px !important;
+    margin: 15px 12px 0 22px;      /* Lines up with the panel's LiDAR row; room for the handle at each end */
     position: relative !important;
     top: auto !important;
     right: auto !important;
     pointer-events: auto !important;
 }
 
-/* Opacity value bubble sits under the handle instead of above it */
+/* Opacity value sits under the handle instead of above it */
 .controls-stack .lidar-slider.noUi-horizontal .noUi-tooltip {
     bottom: auto;
-    top: 120%;
+    top: calc(100% + 2px);
 }
 
 /* ---------- Panel (LiDAR / Blend / Walls buttons and the walls legend) ---------- */
@@ -175,7 +175,7 @@
     }
 
     .lidar-slider {
-        margin-top: 21px;          /* Lines up with the taller LiDAR row */
+        margin-top: 25px;          /* Lines up with the taller LiDAR row */
     }
 }
 
@@ -198,10 +198,10 @@
 
     .controls-stack .lidar-slider {
         flex: 1 1 auto;
-        width: 18px !important;
+        width: 10px !important;
         height: auto !important;
         min-height: 100px;         /* Fills the space down to the map buttons; the panel */
                                    /* scrolls before the slider gets shorter than this    */
-        margin: 15px 12px 5px 0;   /* Room for the handle at each end */
+        margin: 17px 16px 7px 0;   /* Room for the handle at each end */
     }
 }

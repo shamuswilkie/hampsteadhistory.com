@@ -1,0 +1,305 @@
+/* The editor's panel (/edit/, app/js/edit.js): top-left, under the basemap button */
+
+.edit-panel {
+    position: fixed;
+    top: 64px;
+    left: 10px;
+    z-index: 1000;
+    width: 310px;
+    max-height: calc(100vh - 90px);
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+    font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #222;
+}
+
+.edit-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.edit-head label {
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.edit-panel select,
+.edit-panel input[type="text"] {
+    font: inherit;
+    padding: 4px 6px;
+    border: 1px solid #aaa;
+    border-radius: 4px;
+    box-sizing: border-box;
+}
+
+.edit-panel button {
+    font: inherit;
+    padding: 4px 9px;
+    border: 1px solid #999;
+    border-radius: 4px;
+    background: #f4f4f4;
+    cursor: pointer;
+}
+
+.edit-panel button:hover:not(:disabled) { background: #e6e6e6; }
+.edit-panel button:disabled { opacity: 0.45; cursor: default; }
+
+.edit-panel .edit-primary {
+    background: #2b6cb0;
+    border-color: #2b6cb0;
+    color: #fff;
+    font-weight: 600;
+}
+.edit-panel .edit-primary:hover:not(:disabled) { background: #245a93; }
+
+.edit-folder-name {
+    flex: 1 1 auto;
+    color: #555;
+    font-size: 12px;
+}
+
+.edit-hint {
+    margin: 0 0 8px;
+    color: #555;
+    font-size: 12px;
+}
+
+/* Icon buttons (with tooltips) */
+.edit-panel .edit-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 28px;
+    padding: 0;
+}
+
+.edit-head .edit-icon { margin-left: auto; }
+
+/* The wall or plan being edited: its name with its buttons on the right, then the form */
+.edit-selected {
+    border-top: 1px solid #ddd;
+    padding-top: 8px;
+    margin-bottom: 8px;
+}
+
+.edit-selected-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.edit-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: 600;
+}
+
+.edit-actions {
+    display: flex;
+    gap: 4px;
+    flex: 0 0 auto;
+}
+
+.edit-field { margin-bottom: 8px; }
+
+.edit-field > label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.edit-field input[type="text"],
+.edit-field select { width: 100%; font-weight: normal; }
+
+.edit-checkbox > label {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    font-weight: normal;
+    font-size: 13px;
+}
+
+.edit-value { font-weight: normal; font-size: 13px; }
+
+.edit-field-hint { color: #777; font-size: 11px; }
+
+.edit-problem { color: #b00020; font-size: 12px; }
+.edit-problem:empty { display: none; }
+.edit-field.bad input,
+.edit-field.bad select { border-color: #b00020; background: #fff5f5; }
+
+/* Saving: the folder (below the line), then the count and buttons */
+.edit-folder {
+    border-top: 1px solid #ddd;
+    padding-top: 8px;
+}
+
+.edit-count { flex: 1 1 auto; font-weight: 600; }
+
+.edit-note { font-size: 12px; color: #1b5e20; margin-bottom: 6px; }
+.edit-note:empty { display: none; }
+.edit-note.warn { color: #b00020; }
+.edit-note-buttons { display: flex; gap: 6px; margin-top: 5px; }
+.edit-note-buttons button { font: inherit; padding: 2px 10px; cursor: pointer; }
+
+/* "Check all" list */
+.edit-check summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.edit-check ol {
+    margin: 6px 0 0;
+    padding-left: 22px;
+    max-height: 40vh;
+    overflow-y: auto;
+    font-size: 12px;
+}
+
+.edit-check li { margin-bottom: 5px; }
+.edit-check li div { color: #b00020; }
+
+/* The basemap list opens in the same corner: the panel steps aside meanwhile */
+body:has(.leaflet-control-layers-expanded) .edit-panel { display: none; }
+
+/* Until the website folder is chosen, only the folder row (and notes) show */
+.edit-panel.needs-folder > :not(.edit-folder):not(.edit-note) { display: none; }
+
+/* No pointer cursor over plans just for being plans (the editor sets the cursor) */
+.editing .leaflet-plans-pane .leaflet-interactive { cursor: inherit; }
+
+/* Geoman's points */
+.editing .marker-icon {
+    border-color: #00B7FF;
+}
+.editing .marker-icon:not(.marker-icon-middle):hover {
+    background: #FF8F00;
+    border-color: #FF8F00;
+}
+.editing .marker-icon.edit-vertex-picked {
+    background: #e53935 !important;
+    border-color: #b71c1c !important;
+}
+
+/* A + (two bars), turned to line up with its side; also used past the ends */
+.edit-plus {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+}
+.edit-plus::before,
+.edit-plus::after {
+    content: "";
+    position: absolute;
+    background: #00B7FF;
+    box-shadow: 0 0 0 1px #fff;
+    border-radius: 1px;
+}
+.edit-plus::before { left: 0; right: 0; top: 5.5px; height: 3px; }
+.edit-plus::after { top: 0; bottom: 0; left: 5.5px; width: 3px; }
+
+/* Geoman's in-between points: just the + */
+.editing .marker-icon.marker-icon-middle {
+    background: transparent !important;
+    border: none !important;
+    width: 18px !important;
+    height: 18px !important;
+    margin: -9px 0 0 -9px !important;
+    opacity: 1 !important;
+    cursor: pointer;
+}
+.editing .marker-icon-middle:hover .edit-plus::before,
+.editing .marker-icon-middle:hover .edit-plus::after { background: #FF8F00; }
+
+/* The + past each end of a wall */
+.edit-end-plus {
+    background: rgba(255, 255, 255, 0.85);
+    border: 1.5px solid #00B7FF;
+    border-radius: 50%;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.edit-end-plus .edit-plus::before,
+.edit-end-plus .edit-plus::after { box-shadow: none; }
+.edit-end-plus:hover { border-color: #FF8F00; background: #fff3e0; }
+.edit-end-plus:hover .edit-plus::before,
+.edit-end-plus:hover .edit-plus::after { background: #FF8F00; }
+
+/* Editing walls: no plan cards popping up over them */
+.editing-walls .plan-info.preview { display: none; }
+
+/* The marker being edited */
+.edit-point {
+    border-radius: 50%;
+    background: #0077A8;                   /* As a chosen marker: highlight.js, solid */
+    border: 3px solid #00B7FF;
+    box-sizing: border-box;
+    cursor: move;
+}
+.edit-point:hover { border-color: #FF8F00; background: #B35F00; }
+
+.edit-panel textarea {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    font-weight: normal;
+    padding: 4px 6px;
+    border: 1px solid #aaa;
+    border-radius: 4px;
+    resize: vertical;
+}
+
+/* A feature's photos: thumbnail, name, star (tooltip photo), order, remove */
+.edit-photos { display: flex; flex-direction: column; gap: 4px; font-weight: normal; }
+
+.edit-photo {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.edit-photo img {
+    width: 44px;
+    height: 44px;
+    object-fit: cover;
+    border-radius: 3px;
+    background: #eee;
+    flex: 0 0 auto;
+}
+.edit-photo-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+}
+.edit-panel .edit-photo .edit-icon { width: 24px; height: 24px; font-size: 14px; }
+.edit-panel .edit-photo .edit-icon.on { color: #e6a700; }
+.edit-photo-add { display: flex; align-items: center; gap: 4px; }
+.edit-photos select { flex: 1 1 auto; min-width: 0; }
+.edit-panel .edit-photo-add .edit-icon { width: 28px; height: 24px; font-size: 14px; font-weight: bold; }
+
+/* The card beside the wall, plan or marker under the mouse (edit.js; looks like markers.css's card) */
+.edit-tip .edit-tip-id { font-size: 11px; color: #777; margin-bottom: 3px; }
+.edit-tip .edit-tip-row { margin-top: 1px; }
+.edit-tip .edit-tip-row b { font-weight: 600; color: #444; }
+.edit-tip .edit-tip-offsite { margin-top: 3px; font-size: 11px; color: #8a5a00; max-width: 220px; }
+.edit-tip .edit-tip-changed { margin-top: 4px; color: #1565c0; font-weight: 600; }
+.edit-tip .edit-tip-problems { margin-top: 4px; color: #b00020; }

@@ -14,12 +14,13 @@
 //     full card: one opens the gallery (assets/gallery/) at that plan, with the
 //     area's other plans a step away; "View all" opens them all as tiles.
 
+import { highlight } from "./highlight.js";
 import { map } from "./map.js";
 import { saved, saveSettings } from "./settings.js";
 import { fetchJSON } from "./utils.js";
 import { isMapDark } from "./lidar.js";
 import { preset } from "./presets.js";
-import { openGallery } from "../../assets/gallery/gallery.js";
+import { openGallery, closeGallery, isGalleryOpen } from "../../assets/gallery/gallery.js";
 
 // ---------- Settings ----------
 
@@ -46,8 +47,8 @@ let [yearFrom, yearTo] = isYearRange(saved.planYears) ? saved.planYears : [FIRST
 
 // Plain, under the mouse, and chosen (clicked or tapped; its card is docked)
 const planStyle     = { color: "yellow",  weight: 2, opacity: 0.7, fillColor: "yellow",  fillOpacity: 0.3 };
-const hoverStyle    = { color: "#FF8F00", weight: 4, opacity: 1,   fillColor: "#FF8F00", fillOpacity: 0.5 };
-const selectedStyle = { color: "#00B7FF", weight: 4, opacity: 1,   fillColor: "#00B7FF", fillOpacity: 0.45 };
+const hoverStyle    = Object.assign({ weight: 4, opacity: 1 }, highlight("hover", false));    // See highlight.js
+const selectedStyle = Object.assign({ weight: 4, opacity: 1 }, highlight("chosen", false));
 
 // Plans get their own pane: above the LiDAR (420), below the walls (450)
 map.createPane("plans").style.zIndex = 430;
@@ -67,11 +68,9 @@ function yearOf(text) {
     return null;
 }
 
-// Every year a plan was drawn or revised (from its Date field; DECADE if none)
+// Every year a plan was drawn or revised (from its Date field)
 function planYears(props) {
-    const years = splitList(props.Date).map(yearOf).filter(Boolean);
-    if (!years.length && props.DECADE) years.push(Number(props.DECADE));
-    return years;
+    return splitList(props.Date).map(yearOf).filter(Boolean);
 }
 
 // A plan shows when any of its years is within the range (and, with
@@ -85,19 +84,61 @@ function applyYears() {
     });
     if (hovered && !plansLayer.hasLayer(hovered)) endHover();
     if (pinned && !plansLayer.hasLayer(pinned)) unpin();
+    map.fire("planschange");   // For the editor (edit.js)
 }
 
-fetchJSON(new URL("../data/HampsteadPlans.geojson", import.meta.url), function (data) {
+function addPlans(data) {
     L.geoJSON(data, {
         pane: "plans",
         style: planStyle,
+        snapIgnore: true,   // The editor (edit.js) has its own layer to snap to
+        pmIgnore: true,
         onEachFeature: function (feature, layer) {
             allPlans.push({ layer: layer, years: planYears(feature.properties) });
-            layer.on({ mouseover: onPointAt, mousemove: onPointerMove, click: onChoose });
+            layer.on({ mouseover: onPointAt, mousemove: onPointerMove, click: onChoose, dblclick: onDoubleClick });
         }
     });
     applyYears();
+}
+
+let dataReplaced = false;
+fetchJSON(new URL("../data/HampsteadPlans.geojson", import.meta.url), function (data) {
+    if (!dataReplaced) addPlans(data);
 });
+
+// ---------- For the editor (edit.js) ----------
+
+// Draw these plans instead of the ones loaded from the site
+export function setPlansData(data) {
+    dataReplaced = true;
+    endHover();
+    unpin();
+    allPlans.forEach(function (plan) { plansLayer.removeLayer(plan.layer); });
+    allPlans.length = 0;
+    addPlans(data);
+}
+
+// The ids of the plans on show (Plans on, within the year range)
+export function shownPlanIds() {
+    const ids = new Set();
+    if (!map.hasLayer(plansLayer)) return ids;
+    plansLayer.eachLayer(function (layer) { ids.add(layer.feature.properties.id); });
+    return ids;
+}
+
+// While set, a click or tap on a plan goes to this function (with the
+// Leaflet event) instead of choosing the plan
+let chooseOverride = null;
+export function overridePlanChoice(fn) {
+    chooseOverride = fn;
+}
+
+// Highlighting and the short card under the mouse (off in the editor)
+let hoverOn = true;
+export function setPlanHover(on) {
+    hoverOn = on;
+    if (!on) endHover();
+}
 
 // ---------- Details cards ----------
 // Two cards: a short one beside the mouse pointer while pointing at a plan,
@@ -192,16 +233,33 @@ function numberHtml(number, full) {
     return `<a href="#" class="plan-info-link" data-plan="${esc(number)}" title="View this plan">${esc(number)}</a>${pages}`;
 }
 
-function openPlanImages(number) {
-    if (!pinned) return;
+// Show the chosen plan's images in the gallery: one plan number's pages
+// (number), all of them as tiles (no number), or keeping the gallery's
+// current layout (layout "same"). Returns false if the plan has none.
+let galleryPlan = null;   // The plan whose images the gallery is showing
+function openPlanImages(number, layout) {
+    if (!pinned) return false;
     const props = pinned.feature.properties;
     const { items, starts } = galleryItems(splitList(props.PLAN));
+    if (!items.length) return false;
     openGallery({
         title: clean(props.PlanName) || "Survey plan",
         items: items,
         start: number && number in starts ? starts[number] : 0,
-        layout: number ? "single" : "tiles"
+        layout: layout || (number ? "single" : "tiles")
     });
+    galleryPlan = pinned;
+    return true;
+}
+
+// While the gallery is open, choosing another plan shows that plan's images
+// instead (in the same layout), or closes the gallery if it has none
+function followChoice() {
+    if (!isGalleryOpen() || galleryPlan === pinned) return;
+    if (!openPlanImages(null, "same")) {
+        closeGallery();
+        galleryPlan = null;
+    }
 }
 
 // Card contents: only the details this plan has. Plan numbers and dates are
@@ -260,7 +318,7 @@ function placePreview(e) {
 // Mouse pointing at a plan (touch screens skip straight to onChoose).
 // No short card for the chosen plan: its full card is already docked.
 function onPointAt(e) {
-    if (!canHover.matches) return;
+    if (!canHover.matches || !hoverOn) return;
     if (hovered !== e.target) endHover();
     hovered = e.target;
     restyle(hovered);
@@ -300,6 +358,7 @@ document.addEventListener("visibilitychange", endHover);
 // Click or tap on a plan: choose it and dock its card
 function onChoose(e) {
     L.DomEvent.stopPropagation(e);   // Not a click on empty map
+    if (chooseOverride) return chooseOverride(e);
     const old = pinned;
     pinned = e.target;
     restyle(old);
@@ -307,6 +366,19 @@ function onChoose(e) {
     previewCard.classList.remove("visible");
     showDocked();
     dockedCard.scrollTop = 0;
+    map.fire("planchosen");   // A marker's card closes (markers.js)
+    followChoice();
+}
+
+// Double click or double tap on a plan: chosen as by a single click (which
+// has already happened), and its images open in the gallery if it has any.
+// It doesn't zoom the map.
+function onDoubleClick(e) {
+    L.DomEvent.stopPropagation(e);
+    if (chooseOverride) return;
+    if (pinned !== e.target) onChoose(e);
+    if (isGalleryOpen() && galleryPlan === pinned) return;
+    openPlanImages(null, isGalleryOpen() ? "same" : "tiles");
 }
 
 function showDocked() {
@@ -320,6 +392,22 @@ function unpin() {
     pinned = null;
     restyle(old);
     dockedCard.classList.remove("visible");
+}
+
+// ---------- For the boundary markers (markers.js) ----------
+
+// The gallery's images for these plan numbers (and where each plan starts)
+export function planGalleryItems(numbers) {
+    return galleryItems(numbers);
+}
+
+export function planHasImages(number) {
+    return !!imagesFor(number);
+}
+
+// Close this card when a marker's card opens (they share the corner)
+export function unpinPlan() {
+    if (pinned) unpin();
 }
 
 const canHover = window.matchMedia("(hover: hover)");
@@ -456,6 +544,7 @@ export function setPlans(val) {
         endHover();
         unpin();
     }
-    document.body.classList.toggle("plans-on", on);   // Shows the year slider (plans.css)
+    document.body.classList.toggle("plans-on", on);
+    map.fire("planschange");   // Shows the year slider (plans.css)
     saveSettings({ plans: val });
 }

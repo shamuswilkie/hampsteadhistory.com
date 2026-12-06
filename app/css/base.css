@@ -25,18 +25,54 @@ body.gallery-docked #map {
 }
 
 .home-button svg {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
 }
 
-/* Look shared by the map's sliders (LiDAR opacity, plan years) */
+/* Look shared by the map's sliders (LiDAR opacity, plan years): a see-through
+   track with a light fill, a round handle, and the value as bold colored text */
 .map-slider {
-    background: #fff !important;
-    border: 1px solid #d3d3d3 !important;
-    border-radius: 4px !important;
-    box-shadow: inset 0 1px 1px #f0f0f0, 0 3px 6px -5px #bbb !important;
+    background: rgba(0, 0, 0, 0.35) !important;
+    border: 1px solid rgba(255, 255, 255, 0.6) !important;
+    border-radius: 5px !important;
+    box-shadow: none !important;
     font-family: sans-serif;       /* Same font as the settings panel */
     font-size: 12px;
+}
+
+.map-slider .noUi-connects { border-radius: 4px; }
+.map-slider .noUi-connect { background: rgba(255, 255, 255, 0.85); }
+
+.map-slider .noUi-handle {
+    width: 22px !important;
+    height: 22px !important;
+    border: 2px solid #333;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: none;
+    box-sizing: border-box;
+    cursor: grab;
+}
+.map-slider .noUi-handle::before,
+.map-slider .noUi-handle::after { display: none; }   /* No grip lines */
+
+/* Centered on the 10px track (8px inside its border) */
+.map-slider.noUi-horizontal .noUi-handle { top: -8px; right: -11px; }
+.map-slider.noUi-vertical .noUi-handle { right: -8px; bottom: -11px; }
+
+.map-slider .noUi-tooltip {
+    border: none;
+    background: none;
+    padding: 0;
+    font: bold 16px sans-serif;
+    color: #b34700;
+    text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 5px #fff;
+}
+
+/* Over dark maps: light text with a dark halo (the class is set by panel.js and plans.js) */
+.map-slider.on-dark .noUi-tooltip {
+    color: #ffc233;
+    text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 5px #000;
 }
 
 /* "Show me where I am" arrow: centered at any button size
@@ -50,6 +86,23 @@ body.gallery-docked #map {
 .leaflet-control-locate a .leaflet-control-locate-location-arrow,
 .leaflet-control-locate a .leaflet-control-locate-spinner {
     margin: 0;
+}
+
+/* The plugin's arrow fills its whole box in black, so it looked bigger and
+   heavier than the home icon: drawn smaller, in the home icon's color (the
+   same arrow, used as a shape and filled with that color) */
+.leaflet-control-locate a .leaflet-control-locate-location-arrow {
+    width: 14px;
+    height: 14px;
+    -webkit-mask: var(--locate-arrow) center / contain no-repeat;
+    mask: var(--locate-arrow) center / contain no-repeat;
+    background: #333 !important;
+}
+/* The plugin's colors for "on" (blue) and "following you" (orange) */
+.leaflet-control-locate.active a .leaflet-control-locate-location-arrow { background: rgb(32, 116, 182) !important; }
+.leaflet-control-locate.following a .leaflet-control-locate-location-arrow { background: rgb(252, 132, 40) !important; }
+.leaflet-control-locate {
+    --locate-arrow: url("data:image/svg+xml;charset=UTF-8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><path d='M445 4 29 195c-48 23-32 93 19 93h176v176c0 51 70 67 93 19L508 67c16-38-25-79-63-63z'/></svg>");
 }
 
 /* Map buttons in the bottom-right corner step left when the settings panel
@@ -82,8 +135,13 @@ body.gallery-docked #map {
     }
 
     .home-button svg {
-        width: 22px;
-        height: 22px;
+        width: 24px;
+        height: 24px;
+    }
+
+    .leaflet-control-locate a .leaflet-control-locate-location-arrow {
+        width: 17px;
+        height: 17px;
     }
 }
 

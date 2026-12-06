@@ -5,9 +5,11 @@
 // up directly rather than as a Leaflet control. The features it controls are in
 // lidar.js and walls.js.
 
-import { startLidar, startBlend, startOpacity, setLidar, setBlend, setLidarOpacity, saveLidarOpacity } from "./lidar.js";
+import { startLidar, startBlend, startOpacity, setLidar, setBlend, setLidarOpacity, saveLidarOpacity, isMapDark } from "./lidar.js";
+import { map } from "./map.js";
 import { startWalls, setWalls, legendEntries } from "./walls.js";
 import { startPlans, setPlans } from "./plans.js";
+import { startMarkers, setMarkers } from "./markers.js";
 import { autoClose } from "./utils.js";
 
 const slider = document.getElementById("slider");
@@ -29,7 +31,7 @@ function buildSlider(start) {
         start: [start],
         step: 1,
         connect: [true, false],
-        tooltips: true
+        tooltips: { to: v => Math.round(v) + "%" }   // Shown as bold colored text (base.css)
     });
 
     // Update the LiDAR opacity live as the slider moves
@@ -44,8 +46,15 @@ function buildSlider(start) {
     slider.noUiSlider.on("slide", function () { keepSettingsOpen(); });
 }
 
+// The value's text: dark on light maps, light on dark ones (like the plans' year slider)
+function updateSliderContrast() {
+    slider.classList.toggle("on-dark", isMapDark());
+}
+
 function setupSlider() {
     buildSlider(startOpacity);
+    map.on("baselayerchange lidarchange", updateSliderContrast);
+    updateSliderContrast();
     narrowScreen.addEventListener("change", function () {
         const value = slider.noUiSlider.get();
         slider.noUiSlider.destroy();
@@ -104,6 +113,11 @@ function choosePlans(val) {
     markActive("plans", val);
 }
 
+function chooseMarkers(val) {
+    setMarkers(val);
+    markActive("markers", val === "ON" ? "ALL" : val);
+}
+
 // LiDAR / Blend / Walls buttons and the legend
 function setupToolsPanel() {
     toolsPanel.innerHTML = `
@@ -118,6 +132,12 @@ function setupToolsPanel() {
             <button type="button" data-val="normal" title="Plain transparency">Normal</button>
             <button type="button" data-val="multiply" title="Darkens the basemap where the hillshade is dark">Multiply</button>
             <button type="button" data-val="soft-light" title="Adds relief while keeping the basemap's colors">Soft</button>
+        </div>
+        <div class="control-row" data-group="markers">
+            <span class="control-label">Bounds:</span>
+            <button type="button" data-val="ALL" title="Town line and boundary markers">Markers</button>
+            <button type="button" data-val="LINES" title="Just the town line">Lines</button>
+            <button type="button" data-val="OFF">Off</button>
         </div>
         <div class="control-row" data-group="walls">
             <span class="control-label">Walls:</span>
@@ -152,6 +172,7 @@ function setupToolsPanel() {
         if (group === "blend") chooseBlend(val);
         if (group === "walls") chooseWalls(val);
         if (group === "plans") choosePlans(val);
+        if (group === "markers") chooseMarkers(val);
     });
 }
 
@@ -224,4 +245,5 @@ export function setupPanel() {
     chooseLidar(startLidar);
     chooseWalls(startWalls);
     choosePlans(startPlans);
+    chooseMarkers(startMarkers);
 }

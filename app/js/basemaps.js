@@ -1,4 +1,5 @@
-// Basemaps: the grouped basemap list (top-left button) and the saved choice.
+// Basemaps: the grouped basemap list (top-left button), overlaying several
+// basemaps (each see-through, in an order you choose), and the saved choice.
 
 import { map } from "./map.js";
 import { saved, saveSettings } from "./settings.js";
@@ -131,47 +132,264 @@ const basemapGroupStarts = {
     "USA Scanned Topo": "Topo/Terrain"
 };
 
-// Show the saved basemap (if it still exists), otherwise the default
-let currentBasemapName = Object.prototype.hasOwnProperty.call(basemapLayers, saved.basemap)
-    ? saved.basemap : DEFAULT_BASEMAP;
-basemapLayers[currentBasemapName].addTo(map);
+// ---------- Which basemaps show ----------
+// One basemap, or (with Overlay ticked) several stacked: `stack` lists them
+// from the top down; each but the bottom one has its own see-through setting
+// (percent, in `opacity`). The bottom one is always solid.
 
-// True when the basemap now showing is dark (see darkBasemaps)
-export function isDarkBasemap() {
-    return darkBasemaps.has(currentBasemapName);
+const DEFAULT_OVERLAY_OPACITY = 60;
+const known = name => Object.prototype.hasOwnProperty.call(basemapLayers, name);
+
+let currentBasemapName = known(saved.basemap) ? saved.basemap : DEFAULT_BASEMAP;
+let overlay = saved.basemapOverlay === true;
+let stack = (Array.isArray(saved.basemapStack) ? saved.basemapStack : []).filter(known);
+if (!stack.length) stack = [currentBasemapName];
+let opacity = Object.assign({}, saved.basemapOpacity || {});
+
+function shown() {
+    return overlay ? stack : [currentBasemapName];
 }
 
-// Remember the basemap when it changes. This file is loaded before walls.js,
-// so this runs before the walls' own "baselayerchange" handler recolors them.
-map.on("baselayerchange", function (e) {
-    currentBasemapName = e.name;
-    saveSettings({ basemap: e.name });
-});
+function opacityOf(name, index, list) {
+    return index === list.length - 1 ? 100 : (opacity[name] != null ? opacity[name] : DEFAULT_OVERLAY_OPACITY);
+}
 
-// Leaflet's layer control with category headings added to the basemap list.
-// Leaflet rebuilds the list in _update(), so the headings are re-added there.
-const GroupedLayersControl = L.Control.Layers.extend({
-    _update: function () {
-        L.Control.Layers.prototype._update.call(this);
-        const starts = this.options.groupStarts || {};
-        const list = this._baseLayersList;
-        list.querySelectorAll("label").forEach(function (label) {
-            const heading = starts[label.textContent.trim()];
-            if (heading) {
-                const h = L.DomUtil.create("div", "basemap-group-header");
-                h.textContent = heading;
-                list.insertBefore(h, label);
-            }
-        });
+// See-through and stacking for every kind of basemap: image tiles have
+// setOpacity/setZIndex; Esri's vector basemaps are drawn by MapLibre in a
+// canvas of their own
+function setLayerLook(layer, percent, z) {
+    const gl = layer._maplibreGL;
+    if (gl) {
+        if (gl.setOpacity) gl.setOpacity(percent / 100);
+        const box = gl.getContainer && gl.getContainer();
+        // Positioned, so its stacking order counts against the image tiles'
+        if (box) { box.style.position = "absolute"; box.style.zIndex = z; box.style.opacity = percent / 100; }
+    } else {
+        if (layer.setOpacity) layer.setOpacity(percent / 100);
+        if (layer.setZIndex) layer.setZIndex(z);
+    }
+}
+
+// True when the map under everything else reads as dark: the highest basemap
+// that's at least half solid decides (see darkBasemaps)
+export function isDarkBasemap() {
+    const list = shown();
+    const decider = list.find((name, i) => opacityOf(name, i, list) >= 50) || list[list.length - 1];
+    return darkBasemaps.has(decider);
+}
+
+let lastSignal = "";
+
+// Put the chosen basemaps on the map, in order, and tell the other layers
+// ("baselayerchange": walls, LiDAR, plans recolor for dark or light maps)
+function apply() {
+    const list = shown();
+    Object.keys(basemapLayers).forEach(function (name) {
+        if (!list.includes(name) && map.hasLayer(basemapLayers[name])) map.removeLayer(basemapLayers[name]);
+    });
+    list.slice().reverse().forEach(function (name, fromBottom) {
+        const layer = basemapLayers[name];
+        if (!map.hasLayer(layer)) layer.addTo(map);
+        const look = () => setLayerLook(layer, opacityOf(name, list.length - 1 - fromBottom, list), fromBottom + 1);
+        look();
+        setTimeout(look, 0);   // MapLibre's canvas may only be there once it's added
+    });
+    if (!overlay) stack = [currentBasemapName];
+    saveSettings({ basemap: currentBasemapName, basemapOverlay: overlay, basemapStack: stack, basemapOpacity: opacity });
+    const signal = list[0] + "|" + isDarkBasemap();
+    if (signal !== lastSignal) {
+        lastSignal = signal;
+        map.fire("baselayerchange", { name: list[0], layer: basemapLayers[list[0]] });
+    }
+}
+
+apply();
+
+// ---------- The basemap list (top-left button) ----------
+// Basemaps under their category headings. Unticked "Overlay": one basemap,
+// chosen with round buttons. Ticked: tick boxes; ticked basemaps move up to
+// the top, above a line, in stacking order (top of the list on top), each with
+// a grip (⠿) to drag it up or down and, but for the bottom one, a see-through
+// slider. While a slider is being dragged, the list below the line hides so
+// more of the map shows. Unticking one puts it back in its category. Keeps Leaflet's layer control classes, so
+// its look and the other files' checks ("leaflet-control-layers-expanded")
+// still apply.
+
+function esc(text) {
+    return String(text).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+const BasemapControl = L.Control.extend({
+    options: { position: "topleft" },
+
+    onAdd: function () {
+        const box = this._container = L.DomUtil.create("div", "leaflet-control-layers basemap-control");
+        box.setAttribute("aria-haspopup", "true");
+        L.DomEvent.disableClickPropagation(box);
+        L.DomEvent.disableScrollPropagation(box);
+
+        const toggle = L.DomUtil.create("a", "leaflet-control-layers-toggle", box);
+        toggle.href = "#";
+        toggle.title = "Basemaps";
+        toggle.setAttribute("role", "button");
+
+        this._section = L.DomUtil.create("section", "leaflet-control-layers-list", box);
+        this._section.addEventListener("change", this._onChange.bind(this));
+        this._section.addEventListener("input", this._onInput.bind(this));
+        this._section.addEventListener("pointerdown", this._onPointerDown.bind(this));
+        this._render();
+
+        // Like Leaflet's: opens on hover (mouse) or a tap/click on the button
+        const canHover = window.matchMedia("(hover: hover)");
+        box.addEventListener("mouseenter", () => { if (canHover.matches) this.expand(); });
+        box.addEventListener("mouseleave", () => { if (canHover.matches) this.collapse(); });
+        toggle.addEventListener("click", e => { e.preventDefault(); this.expand(); });
+        toggle.addEventListener("focus", () => this.expand());
+        return box;
+    },
+
+    expand: function () {
+        this._container.classList.add("leaflet-control-layers-expanded");
+        // Fit the list on the screen (scrolls if it's longer)
+        const room = this._map.getSize().y - (this._container.offsetTop + 50);
+        this._section.style.maxHeight = room + "px";
+        this._section.classList.toggle("leaflet-control-layers-scrollbar", room < this._section.scrollHeight);
         return this;
+    },
+
+    collapse: function () {
+        this._container.classList.remove("leaflet-control-layers-expanded");
+        return this;
+    },
+
+    _row: function (name, type, checked) {
+        return `<label class="basemap-row"><input type="${type}" name="basemap" value="${esc(name)}"${checked ? " checked" : ""}> <span>${esc(name)}</span></label>`;
+    },
+
+    _render: function () {
+        const type = overlay ? "checkbox" : "radio";
+        let html = `<label class="basemap-overlay"><input type="checkbox" data-overlay${overlay ? " checked" : ""}> <span>Overlay basemaps</span></label>`;
+
+        if (overlay) {
+            html += `<div class="basemap-stack">` + stack.map(function (name, i) {
+                const bottom = i === stack.length - 1;
+                const pct = opacityOf(name, i, stack);
+                return `<div class="basemap-stack-row" data-name="${esc(name)}">
+                    <div class="basemap-stack-top">
+                        <span class="basemap-grip" data-grip title="Drag up or down (higher is drawn on top)" aria-hidden="true">⠿</span>
+                        <label class="basemap-row"><input type="checkbox" name="basemap" value="${esc(name)}" checked${stack.length === 1 ? " disabled" : ""}> <span>${esc(name)}</span></label>
+                    </div>
+                    ${bottom ? `<div class="basemap-solid">Bottom: solid</div>` : `
+                    <div class="basemap-opacity">
+                        <input type="range" min="0" max="100" step="1" value="${pct}" data-opacity aria-label="How solid ${esc(name)} is">
+                        <span class="basemap-opacity-value">${pct}%</span>
+                    </div>`}
+                </div>`;
+            }).join("") + `</div>`;
+        }
+
+        html += `<div class="leaflet-control-layers-base">`;
+        Object.keys(basemapLayers).forEach(function (name) {
+            if (basemapGroupStarts[name]) html += `<div class="basemap-group-header">${esc(basemapGroupStarts[name])}</div>`;
+            if (overlay && stack.includes(name)) return;   // Shown at the top instead
+            html += this._row(name, type, !overlay && name === currentBasemapName);
+        }, this);
+        html += `</div>`;
+        this._section.innerHTML = html;
+    },
+
+    _onChange: function (e) {
+        const input = e.target;
+        if (input.hasAttribute("data-overlay")) {
+            overlay = input.checked;
+            if (overlay) stack = [currentBasemapName];   // Starts from the basemap showing
+            else currentBasemapName = stack[stack.length - 1];   // Back to one: the bottom one
+        } else if (input.name === "basemap") {
+            const name = input.value;
+            if (!overlay) {
+                currentBasemapName = name;
+            } else if (input.checked) {
+                stack = [name].concat(stack.filter(n => n !== name));   // Onto the top
+            } else if (stack.length > 1) {
+                stack = stack.filter(n => n !== name);
+            }
+        } else {
+            return;
+        }
+        apply();
+        this._render();
+        if (this._container.classList.contains("leaflet-control-layers-expanded")) this.expand();
+    },
+
+    _onInput: function (e) {
+        if (!e.target.hasAttribute("data-opacity")) return;
+        const name = e.target.closest("[data-name]").dataset.name;
+        opacity[name] = Number(e.target.value);
+        e.target.nextElementSibling.textContent = opacity[name] + "%";
+        apply();
+    },
+
+    _onPointerDown: function (e) {
+        if (e.target.hasAttribute("data-opacity")) return this._startAdjusting();
+        const grip = e.target.closest("[data-grip]");
+        if (grip && stack.length > 1) this._startDrag(grip.closest("[data-name]"), e);
+    },
+
+    // While a see-through slider is held, hide the list below the line
+    _startAdjusting: function () {
+        const box = this._container;
+        box.classList.add("basemap-adjusting");
+        const done = () => {
+            box.classList.remove("basemap-adjusting");
+            window.removeEventListener("pointerup", done);
+            window.removeEventListener("pointercancel", done);
+        };
+        window.addEventListener("pointerup", done);
+        window.addEventListener("pointercancel", done);
+    },
+
+    // Drag a basemap up or down the stack by its grip; the map follows as it
+    // passes the others
+    _startDrag: function (row, e) {
+        e.preventDefault();
+        const list = row.parentNode;
+        const grabOffset = e.clientY - row.getBoundingClientRect().top;
+        const order = () => [...list.children].map(r => r.dataset.name);
+        const before = order().join("|");
+        row.classList.add("basemap-dragging");
+        // Listened for on the window: moving the row in the page would drop a
+        // pointer capture on it
+
+        const move = ev => {
+            if (ev.pointerId !== e.pointerId) return;
+            const y = ev.clientY;
+            const others = [...list.children].filter(r => r !== row);
+            const next = others.find(r => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; });
+            if ((next || null) !== row.nextElementSibling || (!next && list.lastElementChild !== row)) {
+                list.insertBefore(row, next || null);
+                stack = order();
+                apply();
+            }
+            row.style.transform = "none";
+            const shift = y - grabOffset - row.getBoundingClientRect().top;
+            row.style.transform = `translateY(${shift}px)`;
+        };
+        const end = () => {
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", end);
+            window.removeEventListener("pointercancel", end);
+            row.classList.remove("basemap-dragging");
+            row.style.transform = "";
+            if (order().join("|") !== before) { stack = order(); apply(); }
+            this._render();   // Slider for the new bottom one, etc.
+        };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", end);
+        window.addEventListener("pointercancel", end);
     }
 });
 
-// Basemap-only Layer Control (no overlay checkboxes)
-const layersControl = new GroupedLayersControl(basemapLayers, null, {
-    position: "topleft",
-    groupStarts: basemapGroupStarts
-}).addTo(map);
+const layersControl = new BasemapControl().addTo(map);
 
 // Like the settings panel, the open list closes on a tap elsewhere or after
 // a pause (see autoClose in utils.js); opening it starts the countdown
@@ -183,8 +401,8 @@ const restartLayersTimer = autoClose(
 );
 new MutationObserver(restartLayersTimer).observe(layersBox, { attributes: true, attributeFilter: ["class"] });
 
-// Leaflet sizes the open list to fit the screen only as it opens, so size it
-// again when the screen changes (e.g. the phone is turned) while it's open
+// The open list is sized to fit the screen, so size it again when the screen
+// changes (e.g. the phone is turned) while it's open
 map.on("resize", function () {
     if (layersBox.classList.contains("leaflet-control-layers-expanded")) layersControl.expand();
 });

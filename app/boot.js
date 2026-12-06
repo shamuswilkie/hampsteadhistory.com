@@ -20,7 +20,7 @@
 (function () {
 
     // Bump this whenever any file in app/ changes, so browsers fetch the new copies
-    const VERSION = "30";
+    const VERSION = "52";
 
     const app = new URL(".", document.currentScript.src).href; // This folder (…/app/)
     const site = new URL("../assets/", document.currentScript.src).href; // The site's shared parts (…/assets/)
@@ -40,10 +40,18 @@
         { src: "https://cdnjs.cloudflare.com/ajax/libs/noUiSlider/15.7.1/nouislider.min.js" }
     ];
 
+    // The editing page (/edit/) also gets Leaflet-Geoman (drawing, editing and
+    // snapping) and the editor itself (app/js/edit.js, app/css/edit.css)
+    const editing = document.documentElement.dataset.preset === "edit";
+    if (editing) {
+        LIBRARY_STYLES.push({ href: "https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.20.8/dist/leaflet-geoman.css" });
+        LIBRARY_SCRIPTS.push({ src: "https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.20.8/dist/leaflet-geoman.min.js" });
+    }
+
     // Our own styles (app/css/) and code modules (app/js/)
-    const APP_STYLES = ["base", "basemaps", "panel", "walls", "plans", "loading"];
+    const APP_STYLES = ["base", "basemaps", "panel", "walls", "plans", "markers", "loading"].concat(editing ? ["edit"] : []);
     const APP_MODULES = ["main", "presets", "settings", "utils", "map", "basemaps",
-                         "lidar", "walls", "plans", "panel", "offline", "loading"];
+                         "lidar", "highlight", "walls", "plans", "markers", "panel", "offline", "loading", "edit"];
     // Site-wide parts the map uses too (assets/), versioned the same way
     const SITE_STYLES = ["gallery/gallery"];
     const SITE_MODULES = ["gallery/gallery"];
@@ -130,6 +138,7 @@
     // 4. Once the libraries have loaded too, start the map code
     Promise.all([markupAdded, libraries])
         .then(function () { return import(app + "js/main.js"); })
+        .then(function () { if (editing) return import(app + "js/edit.js"); })
         .catch(function (err) {
             console.error(err);
             const text = document.querySelector("#loading-indicator .loading-text");

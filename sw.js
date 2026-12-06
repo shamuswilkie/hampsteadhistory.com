@@ -6,7 +6,9 @@
 //     is stored and then always served from storage (whatever the server's
 //     caching headers say), up to MAX_TILES; the oldest are removed first.
 //   - The site's own files (page, code, styles, data): always fetched fresh when
-//     online, and the stored copy is used when offline.
+//     online (checked with the server past the browser's own short-term cache,
+//     so a refresh shows a new version right away), and the stored copy is
+//     used when offline.
 //   - The map libraries from the CDNs (Leaflet etc.): their addresses include
 //     version numbers, so a stored copy is always correct.
 // Not kept: Esri basemaps (ArcGIS Imagery, Topo, Gray, OpenStreetMaps, USA
@@ -99,7 +101,11 @@ async function ownFileFromNetworkFirst(request) {
     const cache = await caches.open(APP_CACHE);
     const key = storageKey(request);
     try {
-        const response = await fetch(request);
+        // Past the browser's short-term cache (the server's answer is "not
+        // changed" when it hasn't). Pages themselves are fetched as asked:
+        // their requests can't be altered, and redirects must stay theirs.
+        const fresh = request.mode === "navigate" ? request : new Request(request, { cache: "no-cache" });
+        const response = await fetch(fresh);
         if (response.ok) await cache.put(key, response.clone());
         return response;
     } catch (err) {

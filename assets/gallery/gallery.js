@@ -8,6 +8,7 @@
 //       start: 0,             // which image to show first
 //       layout: "single"      // "single": one big image with arrows, zoom buttons and a thumbnail ribbon
 //                             // "tiles":  all the images as thumbnails (size set by a slider)
+//                             // "same":   if the gallery is already open, keep its layout (else "single")
 //   });
 // width and height (any unit, only their ratio counts) let thumbnails take
 // their true shape before they load; they're optional.
@@ -445,11 +446,12 @@ export function openGallery(options) {
     const items = (options.items || []).filter(item => item && item.src);
     if (!items.length) return;
     const wasOpen = isOpen();
+    const layout = options.layout === "same" ? (wasOpen && state ? state.layout : "single") : options.layout;
     state = {
         title: options.title || "",
         items: items,
         index: Math.max(0, Math.min(options.start || 0, items.length - 1)),
-        layout: options.layout === "tiles" && items.length > 1 ? "tiles" : "single"
+        layout: layout === "tiles" && items.length > 1 ? "tiles" : "single"
     };
     el.querySelector(".gallery-title").textContent = state.title;
     el.hidden = false;

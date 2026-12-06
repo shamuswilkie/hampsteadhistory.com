@@ -13,7 +13,7 @@
     right: calc(23px + var(--gallery-dock, 0px));   /* Lined up under the gear button */
     top: calc(var(--top-right-bottom, 54px) + 25px);   /* Set by panel.js */
     bottom: 205px;                 /* Above the zoom / locate / home buttons */
-    width: 18px !important;
+    width: 10px !important;
     height: auto !important;
 }
 
@@ -64,15 +64,9 @@ body.plans-on .plan-years {
     visibility: hidden;            /* A handle's year label is showing here */
 }
 
-/* The chosen years: bigger, bold, in color, beside each handle */
+/* The chosen years beside each handle (their look is shared with the opacity slider, base.css) */
 .plan-years .noUi-tooltip {
     right: calc(100% + 12px);
-    border: none;
-    background: none;
-    padding: 0;
-    font: bold 16px sans-serif;
-    color: #b34700;
-    text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 5px #fff;
 }
 
 /* Over dark maps: light text with a dark halo */
@@ -84,11 +78,6 @@ body.plans-on .plan-years {
 .plan-years.on-dark .noUi-marker-vertical {
     background: #fff;
     box-shadow: 0 0 2px #000;
-}
-
-.plan-years.on-dark .noUi-tooltip {
-    color: #ffc233;
-    text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 5px #000;
 }
 
 /* ---------- Plan details card ---------- */

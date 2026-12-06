@@ -1,0 +1,76 @@
+# Deploy: uploads the site to the live server (hampsteadhistory.com) over SFTP.
+#
+# Run it from GitHub: Actions tab > "Deploy to live server" > Run workflow.
+# Only files changed since they were last uploaded are sent. Files on the
+# server that are no longer in the site are deleted, except the server's own
+# (.htaccess, .well-known, cgi-bin...). Tick "Dry run" to see what would be
+# uploaded and deleted without changing anything.
+#
+# The password is the repository secret SFTP_PASSWORD (Settings > Secrets and
+# variables > Actions); the rest is below.
+
+name: Deploy to live server
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: only list what would change"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  SFTP_HOST: wilkie.hampsteadhistory.com
+  SFTP_PORT: "22"
+  SFTP_USER: shamuswilkie
+  REMOTE_DIR: /public_html
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # Full history, for the files' commit times
+
+      - name: Give files their commit times
+        run: python3 tools/restore_mtimes.py
+
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Upload
+        env:
+          LFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          if [ -z "$LFTP_PASSWORD" ]; then echo "The SFTP_PASSWORD secret isn't set"; exit 1; fi
+          lftp --env-password -u "$SFTP_USER" "sftp://$SFTP_HOST:$SFTP_PORT" <<LFTP
+          set sftp:auto-confirm yes
+          set net:max-retries 3
+          set net:timeout 30
+          set cmd:fail-exit yes
+          mirror --reverse --only-newer --delete --verbose --parallel=4 $DRY_RUN \
+            --exclude-glob .git/ \
+            --exclude-glob .github/ \
+            --exclude-glob .gitignore \
+            --exclude-glob CNAME \
+            --exclude-glob tools/ \
+            --exclude-glob IDEAS.md \
+            --exclude-glob README.md \
+            --exclude-glob PLAN-IMAGES-REPORT.md \
+            --exclude-glob plans-without-images.csv \
+            --exclude-glob app/data/backups/ \
+            --exclude-glob .htaccess \
+            --exclude-glob .well-known/ \
+            --exclude-glob cgi-bin/ \
+            --exclude-glob .user.ini \
+            --exclude-glob php.ini \
+            --exclude-glob error_log \
+            ./ "$REMOTE_DIR/"
+          bye
+          LFTP

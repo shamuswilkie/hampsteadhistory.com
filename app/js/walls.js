@@ -1,7 +1,8 @@
 // Hampstead Stone Walls
 // Each wall is drawn as a row of touching round "stones": a dotted line whose
-// dots are as wide as their spacing. A second, slightly larger dark dot drawn
-// underneath each stone gives it an outline. "Not There" walls are drawn solid
+// dots are as wide as their spacing. Sparse walls (Sparse: true in the data)
+// have a half-stone gap between stones. A second, slightly larger dark dot drawn
+// underneath each stone gives it an outline. "Not There" (and "Not There Assumed") walls are drawn solid
 // on their own layer, and that whole layer is faded (see restyleWalls).
 // The Mono/Color/Off buttons and the legend are in panel.js.
 
@@ -33,29 +34,25 @@ const stoneOutlineColor        = "#111111"; // Outline for all other stones
 function StonewallColor(s) {
     if (stonewallUseMono) return getMonoWallColor();
 
+    // "Deed" and "Not There Assumed" are being cleaned up; until then they're
+    // drawn like Plan and Not There
     return s === "Walked"            ? "black" :
-           s === "Walked-Plan"       ? "black" :
-           s === "Walked-Sparse"     ? "black" :
-           s === "Walked-Incomplete" ? "black" :
-           s === "Large"             ? "black" :
            s === "Visual"            ? "yellow" :
-           s === "Deed"              ? "white" :
            s === "Plan"              ? "white" :
-           s === "Plan-Sparse"       ? "white" :
            s === "Lidar"             ? "white" :
-           s === "Not There"         ? notThereFillColor :
-           s === "Foundation"        ? "magenta" :
-           "cyan";
+           s === "Deed"              ? "white" :
+           isNotThereStatus(s)       ? notThereFillColor :
+           s === "Structure"         ? "magenta" :
+           "cyan";                           // Not a known status (not in the legend)
 }
 
 // Legend rows for Color mode (drawn by panel.js); keep in step with StonewallColor
 export const legendEntries = [
-    { label: "Walked / Large",      color: "black" },
-    { label: "Visual",              color: "yellow" },
-    { label: "Deed / Plan / LiDAR", color: "white" },
-    { label: "Not There",           color: notThereFillColor, outline: notThereOutlineColor, opacity: notThereOpacity },
-    { label: "Foundation",          color: "magenta" },
-    { label: "Other",               color: "cyan" }
+    { label: "Walked",       color: "black" },
+    { label: "Visual",       color: "yellow" },
+    { label: "Plan / LiDAR", color: "white" },
+    { label: "Not There",    color: notThereFillColor, outline: notThereOutlineColor, opacity: notThereOpacity },
+    { label: "Structure",    color: "magenta" }
 ];
 
 // Stone diameter in pixels for the current zoom: doubles with each zoom level
@@ -66,13 +63,19 @@ function getStoneDiameter() {
     return Math.max(1.5, Math.min(8, diameter));
 }
 
-function isNotThere(feature) {
-    return feature.properties.STATUS === "Not There";
+function isNotThereStatus(s) {
+    return s === "Not There" || s === "Not There Assumed";
 }
 
-// Style shared by the stones and their outlines: round dots spaced one stone apart
+function isNotThere(feature) {
+    return isNotThereStatus(feature.properties.STATUS);
+}
+
+// Style shared by the stones and their outlines: round dots spaced one stone
+// apart (touching), or one and a half apart for sparse walls
 function stoneStyle(feature, isOutline) {
     const d = getStoneDiameter();
+    const spacing = feature.properties.Sparse === true ? d * 1.5 : d;
     const rim = Math.max(1, d * 0.2);             // Outline thickness
     const color = StonewallColor(feature.properties.STATUS);
     const isBlack = (color === "black" || color === "#000000");
@@ -83,7 +86,7 @@ function stoneStyle(feature, isOutline) {
     return {
         color: isOutline ? outlineColor : color,
         weight: isOutline ? d + rim : Math.max(0.5, d - rim), // Dot sizes
-        dashArray: `0, ${d}`,                    // Zero-length dashes = dots, d apart
+        dashArray: `0, ${spacing}`,              // Zero-length dashes = dots, spacing apart
         lineCap: "round",
         opacity: 1,
         interactive: false                       // No mouse hit-testing
@@ -106,8 +109,8 @@ function StoneStyle(feature)        { return stoneStyle(feature, false); }
 function makeWallLayers(pane, filter) {
     const renderer = L.canvas({ pane: pane });
     return [
-        L.geoJSON(null, { style: StoneOutlineStyle, renderer: renderer, filter: filter }),
-        L.geoJSON(null, { style: StoneStyle,        renderer: renderer, filter: filter })
+        L.geoJSON(null, { style: StoneOutlineStyle, renderer: renderer, filter: filter, snapIgnore: true, pmIgnore: true }),
+        L.geoJSON(null, { style: StoneStyle,        renderer: renderer, filter: filter, snapIgnore: true, pmIgnore: true })
     ];
 }
 
@@ -119,9 +122,23 @@ const stonewallLayer = L.featureGroup(wallLayers);
 
 // The GeoJSON is fetched once; the walls start hidden until Mono or Color is chosen
 // (The address is relative to this file, so it works from any page)
+let dataReplaced = false;
 fetchJSON(new URL("../data/StoneWalls.geojson", import.meta.url), function (data) {
-    wallLayers.forEach(function (layer) { layer.addData(data); });
+    if (!dataReplaced) wallLayers.forEach(function (layer) { layer.addData(data); });
 });
+
+// For the editor (edit.js): draw these walls instead of the ones loaded from the site
+export function setWallsData(data) {
+    dataReplaced = true;
+    wallLayers.forEach(function (layer) {
+        layer.clearLayers();
+        layer.addData(data);
+    });
+}
+
+export function wallsShown() {
+    return map.hasLayer(stonewallLayer);
+}
 
 // Mono color the walls were last drawn with, so Mono walls are only redrawn
 // when they actually need to switch between black and white
@@ -163,4 +180,5 @@ export function setWalls(val) {
         if (!map.hasLayer(stonewallLayer)) stonewallLayer.addTo(map);
     }
     saveSettings({ walls: val });
+    map.fire("wallschange");   // For the editor (edit.js)
 }

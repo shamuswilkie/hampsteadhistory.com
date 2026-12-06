@@ -1,0 +1,157 @@
+{
+ "note": "Made by tools/build_photo_copies.py: don't edit by hand.",
+ "copySettings": {
+  "screenMax": 2400,
+  "screenQuality": 82,
+  "thumbMax": 600,
+  "thumbQuality": 75
+ },
+ "folders": {
+  "TownBoundaryMarkers": {
+   "ADeH-2025.JPG": {
+    "name": "ADeH-2025",
+    "width": 2142,
+    "height": 2856,
+    "sha1": "29b8b8749ca6eea586cc1df3f8d89f570be72631"
+   },
+   "ADeH-2026.png": {
+    "name": "ADeH-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "cb51b614992d322d56974b1a673f396dc2bcdd1c"
+   },
+   "AH11-2025GroupPhoto.jpg": {
+    "name": "AH11-2025GroupPhoto",
+    "width": 5712,
+    "height": 4284,
+    "sha1": "5b28d01e90d9bdd3de8e201d9e082ae1b91cd642"
+   },
+   "AHP-2026.png": {
+    "name": "AHP-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "f013d19c7321947c8f82e412a332bcdd65b43148"
+   },
+   "AHP-2026GroupPhoto.jpg": {
+    "name": "AHP-2026GroupPhoto",
+    "width": 2160,
+    "height": 3840,
+    "sha1": "e83aec60a67146f5d2f0af04ce2b0f2ac8f8c2f9"
+   },
+   "DaH1-2026.png": {
+    "name": "DaH1-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "b7f6389133c366d665d0e8d1e6035966a6dc6de6"
+   },
+   "DaH2-2026.png": {
+    "name": "DaH2-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "9df8365074719556b4298524ba84e53efe44016b"
+   },
+   "DaH6-2026.png": {
+    "name": "DaH6-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "157907940bc2ee170fca2df47bde9b63bc3e3489"
+   },
+   "DaH7-2026.png": {
+    "name": "DaH7-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "fcd23fff7faa89330ff4381c5ac3b901435bac5e"
+   },
+   "DaH8-2026.png": {
+    "name": "DaH8-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "3a56ff127632be1bdbd33302c770c3ab0c663fae"
+   },
+   "DaHK-2026.png": {
+    "name": "DaHK-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "0ba0d00e1689cd60c76cb8ff9b930cae87866d2b"
+   },
+   "HK1-2026.png": {
+    "name": "HK1-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "595f3c28f494720247911ea960bf7dffaa6469a5"
+   },
+   "HK2-2026.png": {
+    "name": "HK2-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "f98909c68f127a2abc394b42f5c9ed23059929d3"
+   },
+   "HK3-2026.png": {
+    "name": "HK3-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "25d3a7324c848ddcde049a987658c9abc2127751"
+   },
+   "HK4-2026.png": {
+    "name": "HK4-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "6033e5414dabc47feb2e5117547b1d1778e95810"
+   },
+   "HKP-2026.png": {
+    "name": "HKP-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "494356a276ffe3eb01cb4ed286f788c98c9716b4"
+   },
+   "HKP-2026GroupPhoto.jpg": {
+    "name": "HKP-2026GroupPhoto",
+    "width": 4032,
+    "height": 2268,
+    "sha1": "fbdce62255c02c380b3cbb7fbf0ea4ed79f25682"
+   },
+   "HP1-2026.png": {
+    "name": "HP1-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "242e4678ccae9656be5d00cf35d0f0f80830fbbb"
+   },
+   "HP2-2026.png": {
+    "name": "HP2-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "a4f12d98ccde9e0f2e090bb9862a7382f01dbb54"
+   },
+   "HP3-2026.png": {
+    "name": "HP3-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "9ed35dbe8e4cfddaa0cd626eac1ea4929e35ea4b"
+   },
+   "HP4-2026.png": {
+    "name": "HP4-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "be7dc6d964671f7b73ab85453dea6b6b0bf8d7e6"
+   },
+   "HP5-2026.png": {
+    "name": "HP5-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "016ba8ea14867bddc88a52a9fe5d42fdf7ad358c"
+   },
+   "HP6-2026.png": {
+    "name": "HP6-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "166755602ab330de2c9e97447ef5b461758b37d5"
+   },
+   "HP7-2026.png": {
+    "name": "HP7-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "3889560e5e7b149ae3886651f0e9b4eb97cd00c4"
+   }
+  }
+ }
+}
