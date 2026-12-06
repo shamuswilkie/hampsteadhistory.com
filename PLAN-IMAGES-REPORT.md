@@ -3,10 +3,10 @@
 Made by `tools/build_plan_images.py` each time the plan images or the plans data change; do not edit by hand. Fix a problem by renaming the image file in `assets/images/plans/` or correcting the plan number in the plans data.
 
 - **329** image files, making up **275** plans (multi-page plans count once)
-- **214** of those plans match a plan number in the data
-- **61** match no plan number in the data (first list below)
+- **221** of those plans match a plan number in the data
+- **54** match no plan number in the data (first list below)
 - **2** with page problems (second list)
-- **1273** of the **1487** plan numbers in the data have no image yet (third list, and `plans-without-images.csv` for a spreadsheet)
+- **1270** of the **1491** plan numbers in the data have no image yet (third list, and `plans-without-images.csv` for a spreadsheet)
 
 ## Images that match no plan in the data
 
@@ -24,23 +24,16 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | C-1903 | Series letter differs | 1903: Survey plan (Roger & Helen Blake; 7/1970) | C-1903.png |
 | C-11817 | Series letter differs | D-11817: Plan of Land (Charles & Laura Ashford; 7/26/1983,10/3/1983,11/30/1983) | C-11817.png |
 | D-916 | Series letter differs | 916: Butman Hill (Howarld Builders Inc.; 5/1967) | D-916.png |
-| D-1820 | Series letter differs | 1820: Hampstead Middle School (Hampstead School District; 5/1970,7/1980) | D-1820.png |
 | D-2072 | Series letter differs | 2072: Survey plan (Pauline A. Brown; 7/2/1970) | D-2072.png |
 | D-2164 | Series letter differs | 2164: Plan of Land (Myron M. Smith; 12/1968) | D-2164.png |
 | D-9756 | Series letter differs | C-9756: Survey plan (Lorenzo&Bette Haggett; 9/15/1980) | D-9756.png |
 | D-8208 | One character off (a typo, or just a neighbouring number) | D-8248: Pinewood Estates Section II (Francis T. & Dorothy Morin; 12/28/1977) | D-8208.png |
-| D-11453 | One character off (a typo, or just a neighbouring number) | D-11450: Site Plan of Land for Northeast Metal Spinning Company (Richard Towne; 6/1982)<br>D-11452: Lot Line Adjustment,Site Plan of Land for Northeast Metal Spinning Company (Northeast Metal Spinning Company,Richard Towne; 7/1980,10/1982,7/30/1987)<br>D-11423: Plan of Land (James C. & Rachel Stalker; 1/6/1983) | D-11453.png |
-| D-11455 | One character off (a typo, or just a neighbouring number) | D-13455: Map 13 Lot 114 Hampstead Ind. Village Lot #3 (Basic In., Inc.,Juanita Fields,111 Quick Stop,Jim Boraczek; 5/1984,2/1985,5/13/1997,11/2/2004)<br>D-11450: Site Plan of Land for Northeast Metal Spinning Company (Richard Towne; 6/1982)<br>D-11452: Lot Line Adjustment,Site Plan of Land for Northeast Metal Spinning Company (Northeast Metal Spinning Company,Richard Towne; 7/1980,10/1982,7/30/1987) | D-11455.png |
 | D-11875 | One character off (a typo, or just a neighbouring number) | D-16875: Plan of Land (David L & Virginia L Morris; 5/20/1987) | D-11875.png |
-| D-12329 | One character off (a typo, or just a neighbouring number) | D-12359: East Village Apartments (Lewis Builders of N.H. Inc.; 12/1983) | D-12329.png |
-| D-12441 | One character off (a typo, or just a neighbouring number) | D-12440: Survey plan (Chester Rosolowski Ind. Mach.; 5/1984) | D-12441.png |
 | D-15425 | One character off (a typo, or just a neighbouring number) | D-35425: Map 7 Lot 55 Boundary Plan (The Estate of Walworth Williams; 4/29/2008) | D-15425.png |
 | D-21684 | One character off (a typo, or just a neighbouring number) | D-21682: Tanglewood (C.A Nadeau&Sons, Inc.,Simon Acherman,Lewis Builders Dev., Inc.; 10/1987,7/18/1989,12/7/1990,6/18/1992,8/1992,9/1992,7/25/1994)<br>D-21685: Final Subdivision Plan (Newfields Realty Corp.; 3/24/1992) | D-21684.png |
 | D-21817 | One character off (a typo, or just a neighbouring number) | D-11817: Plan of Land (Charles & Laura Ashford; 7/26/1983,10/3/1983,11/30/1983)<br>D-21877: Subdivision and Consolidation (Donald & Sharon Brown & Wendell & Lorraine Nelson; 2/18/1992)<br>D-20817: Coach Run (Lamontagne Builders; 12/4/1990) | D-21817.png |
 | D-22566 | One character off (a typo, or just a neighbouring number) | D-22564: Map 6 Lot 32 Site Plan,Subdivision Plan (First Essex Savings Bank, Gary Barnes; 10/8/1993,7/22/1996,4/23/2007) | D-22566.png |
 | D-24635 | One character off (a typo, or just a neighbouring number) | D-34635: Condominium Conversion Site Plan (Paul George; 4/27/2006)<br>D-24639: Fred RosenBlum (Map 3 Lot 95 Consolidation Plan of Land; 4/11/1996) | D-24635.png |
-| D-25538 | One character off (a typo, or just a neighbouring number) | D-25578: Survey plan (Edwin F Bezanson; 11/5/1996)<br>D-25588: Cranberry Meadows Phase II (Cranberry Meadows Limited Partnership; 9/4/1996,1/15/1997,1/25/1997,7/7/1997,9/1/1997,10/8/1997,11/5/1997)<br>D-25534: Cranberry Meadows As-Built Site Plan Phase I Site 8,5,2,4,6,7,10,9,11,3,13,1,14 (Cranberry Meadow Limited Parnership; 7/26/1995,8/11/1995,10/9/1995,3/12/1996,5/8/1996,5/24/1996,8/27/1996,4/16/1997,6/5/1997,9/9/1997,10/27/1997,6/9/1998,11/20/1998) | D-25538.png |
-| D-27629 | One character off (a typo, or just a neighbouring number) | D-22629: Survey plan (William A. Mears Et.Al.,Robert Nugent; 5/1952,8/1989,8/1993)<br>D-27628: Map 6 Lots 15,16,17 Consolidation & Lot Line Change Plan,Subdivision,Ashford Acres (Merle Ashford; 6/2/1999)<br>D-27627: Plan of Land,Site Plan (Kenneth M. & Alice E. Woods,Contech, N.H.,184 Route 111 LLC; 11/1982,11/1982,2/1984,3/1984,12/1985,10/12/1999,8/29/2016,2/26/2020) | D-27629.png |
 | (D-)41017 | One character off (a typo, or just a neighbouring number) | D-31017: Site Plan of Land,Amended Site Plan (Nick Dunkavich; 6/3/1985,1/5/1987,7/12/2003,10/31/2022) | (D-)41017.png |
 | (D-)42327 | One character off (a typo, or just a neighbouring number) | D-4232: Map of Property of,Shoppers Village,Proposed Pickleball Club (Ralph Watson,T&F Realty Trust,Mattenee,LLC; 1/7/1974,10/1974,11/1/2022) | (D-)42327.png |
 | D-373346 | One character off (a typo, or just a neighbouring number) | D-37346: Lot Line Change Plan (Paul Maida; 5/7/2012) | D-373346.png |
@@ -104,7 +97,7 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | B-5311 | – | Vernon W. Dingman III & Catherine V. Dingman | 3/1975 |
 | B-5312 | Plan of Land | William E. Grenier | 7/1975 |
 | B-5513 | Plan of Land | John J. Jr. & Dorothy M. Costa | 9/1975,9/1979 |
-| B-5640 | – | Arthur J. Spollett | 6/1915 |
+| B-5640 | Boston & Maine Railroad | Arthur J. Spollett | 6/1915,6/1915 |
 | B-5641 | Plan of Land | TEA-BRC INC. | 11/1975 |
 | B-5817 | – | William H. Johnson | 3/1976 |
 | B-6315 | – | Roger & Helen Blake | 9/1976 |
@@ -212,7 +205,7 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | C-8366 | Plan of Land | Fontainebleau Realty Trust | 6/19/1978 |
 | C-8416 | – | Aime & Monique Gingrass | 2/6/1978 |
 | C-8479 | – | Norman Clark | 1/1979 |
-| C-8624 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,5/2/1996,4/18/2006 |
+| C-8624 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,9/29/1989,5/2/1996,4/18/2006 |
 | C-8670 | Plan of Land | Peter H. & Lynne Killheffer | 11/30/1978 |
 | C-8723 | – | Evergreen Enterprises Inc. | 4/1979 |
 | C-8835 | Site Plan | Wajo Tool & Die Co. Inc. | 5/1979 |
@@ -220,12 +213,12 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | C-8890 | Freedom Hill | Dean Howard & Joseph McGillicu | 7/20/1979 |
 | C-9152 | Plan of Land | Joseph Barbagallo | 10/1979 |
 | C-9153 | East Coast Lumber Co., Inc., Site Plan of Land | Peter A. Lewis & Martin L. Feuer, Argus Holding LTD. | 12/1975,11/1979,1/21/1983,3/1991,3/1992,3/1995 |
-| C-9154 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,5/2/1996,4/18/2006 |
+| C-9154 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,9/29/1989,5/2/1996,4/18/2006 |
 | C-9182 | Plan of Land | Estate of Lottie Tait | 12/17/1999 |
 | C-9370 | Plan of Land | Charles W. Lindquist, Jr.m, Priscilla Lindquist | 1/1974,3/1980,1/1986 |
 | C-9371 | Proposed Bank Addition | Derry Bank & Trust Company | 12/4/1979 |
 | C-9451 | Plan of Land | John Grover | 3/1980 |
-| C-9563 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,5/2/1996,4/18/2006 |
+| C-9563 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,9/29/1989,5/2/1996,4/18/2006 |
 | C-9623 | Plan of Land | Robert F. Dole | 5/1980 |
 | C-9641 | Site Plan of Land,Map 18 Lot 5 Site Plan | Associated Developers Inc.,Kid's Korner | 7/2/1980,5/31/2000 |
 | C-9810 | Plan of Land | Mildred F. Emerson, Et. All, Allan & Jessica Proctor | 11/1961,4/1970 |
@@ -279,7 +272,7 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | C-15574 | Plan of Land, Lot Line Adjustment Plan | Raymond Duquette | 9/1984,6/1986 |
 | C-15630 | Subdivision Plan | William Winmill | 8/21/1986 |
 | C-15834 | Lot Line Adjustment | Lewis Builders Inc. | 10/22/1986 |
-| C-15835 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,5/2/1996,4/18/2006 |
+| C-15835 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,9/29/1989,5/2/1996,4/18/2006 |
 | C-16025 | Lot Line Adjustment | Lewis Builders Inc. | 11/5/1986 |
 | C-16026 | Lot Line Adjustment | Lewis Builders Inc. | 10/22/1986 |
 | C-16109 | Subdivision of Map 19 Parcel 97 | Lewis Builders Inc. | 1/30/1987 |
@@ -308,7 +301,7 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | C-19833 | Plan of Land,Condominium Plan | Veronica Lavelle,Spofford Realty Trust | 10/9/1989,7/6/1990 |
 | C-19944 | Lot Line Change of Plan, Subdivision Plan | Robert & Linda Windmill,Thomas & Nancy Scanlon Trust | 9/11/1989,2/2018 |
 | C-20002 | Site Plan of Land,Title Survey | Pride Electronics,Shawmut Arlington Trust Co. | 10/4/1980,12/14/1989 |
-| C-20166 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,5/2/1996,4/18/2006 |
+| C-20166 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,9/29/1989,5/2/1996,4/18/2006 |
 | C-20252 | Consolidation Plan of Land | Thomas P. Gelinas & Karen E. Lannon | 3/9/1990 |
 | C-20404 | Boundary Plan | Sebastian L. & Elaine F. Pedi | 6/1990 |
 | C-20405 | Boundary Plan | Richard K. Tibbets | 6/1990 |
@@ -394,12 +387,12 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | D-6425 | East Road Acres | TEA BRC INC. | 11/1975 |
 | D-6541 | Plan of Land | Carolyn Rockwell & Vivian Ackley | 11/23/1976 |
 | D-6626 | Site Plan of Land | Ingo & Carol A. Lange,James Connors | 2/2/1977,9/25/1991 |
-| D-6653 | – | Adam R. Rizzo | 7/1972,1/1977 |
+| D-6653 | – | Adam R. Rizzo | 1/1977 |
 | D-6810 | Stage Road Junction | One Stage Road Inc.,Stage Road Trust | 1/20/1976,3/3/1977,4/28/1987,1/10/1989 |
 | D-6811 | Plan of Land | John H. Grover | 3/1977 |
 | D-6845 | Plan of Land | Paul Wentworth | 3/1977 |
 | D-6861 | Freedom Hill | Joseph McGillicuddy & Dean How | 10/30/1976 |
-| D-6883 | – | Adam R. Rizzo | 6/1977 |
+| D-6883 | – | Adam R. Rizzo | 5/1977 |
 | D-7048 | – | Robert L. & Dorothy A. Letoile & ALbert A. & Nancy H. Dubois | 6/1977 |
 | D-7049 | Pinewood Estates | Francis T. & Dorothy Morin | 5/31/1977 |
 | D-7262 | – | Jeremiah O'Leary | 8/1977 |
@@ -411,7 +404,7 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | D-7992 | Plan of Land | TEA-BRC INC | 6/5/1978 |
 | D-7993 | Plan of Land | William Cronk | 6/1978 |
 | D-7994 | Plan of Land,Wentworth Heights | Theron P. Bailey Et. Ux., Ollie Bailey,Paul Wentworth | 6/1978,1/6/1981,4/18/1996,6/26/1996 |
-| D-8151 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,5/2/1996,4/18/2006 |
+| D-8151 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,9/29/1989,5/2/1996,4/18/2006 |
 | D-8242 | Plan of Land, Site Plan | William A. Furze,Mary Ware Avera & Mary Jo Gaff,Mary Ware Avera & Peak RT | 11/1978,8/1983,7/1987 |
 | D-8244 | Plan of Land | Ralph J. & Elizabeth B. Rooney | 8/30/1978 |
 | D-8248 | Pinewood Estates Section II | Francis T. & Dorothy Morin | 12/28/1977 |
@@ -436,7 +429,7 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | D-9759 | Plan of Land | Robert B. Chase | 8/1980 |
 | D-9761 | Site Plan | Hampstead Village Green Assoc. | 12/31/1979,9/1980,12/12/2002 |
 | D-9854 | Boundary Plan | The Estate of Grace L. Clark | 10/1980 |
-| D-9872 | Hampstead Middle School | Hampstead School District | 5/1970,7/1980 |
+| D-9872 | Hampstead Middle School | Hampstead School District | 5/1970,7/1980,6/17/1994 |
 | D-9873 | Plan of Land,Boundary Plan of Land | George E. &  Miriam Jalbert, Walworth B. & Mary L. Williams | 10/22/1980,5/13/1991 |
 | D-9874 | Site Plan of Land,Title Survey | Pride Electronics,Shawmut Arlington Trust Co. | 10/4/1980,12/14/1989 |
 | D-9875 | Hampstead Industrial Village | R.V.S Inc. | 6/10/1980 |
@@ -717,11 +710,11 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | D-23235 | Revised Parking Plan,Map 18 Lot 5 Site Plan,Preppy Paws | Shoppers Village,Associated Developers,Gendron Gosselin | 7/13/1982,8/16/1994,8/15/2018 |
 | D-23270 | Site Plan of Land,Consolidation Plan of Land,Final Site Plan,Change of Use Site Plan of Land | Rito & Sally Acevedo,R&S Realty Trust,Mike Tsaprounis,SAnborn's Enterprises | 2/20/1984,3/1/1990,10/9/1990,10/1994 |
 | D-23271 | Map 18 Parcel 44 Final Site Plan | Jeff Owen | 8/12/1994 |
-| D-23793 | Hampstead Middle School | Hampstead School District | 5/1970,7/1980 |
+| D-23793 | Hampstead Middle School | Hampstead School District | 5/1970,7/1980,6/17/1994 |
 | D-23794 | New England Telephone Easement, | Kevin L.& Barbara W. Camm & Elaine A. & Jeffrey J. Russell | 12/1991,12/1994 |
 | D-23795 | Subdivision Plan | Robert D. & Paula J. McEachern | 12/1994 |
 | D-23796 | Map 17 Lots 64&100 Consolidation Plan of Land | Ralph E. & Penelope S. Collins | 12/9/1994 |
-| D-23834 | Lot Consolidation Plan,Easement Plan | Roman Catholic Bishop of Manchester/Hampstead School District | 9/8/1994,7/24/2014,9/20/2018 |
+| D-23834 | Lot Consolidation & Easement Plans | Roman Catholic Bishop of Manchester/Hampstead School District | 9/8/1994,7/24/2014,7/24/2014,9/20/2018 |
 | D-23950 | – | Town of Hampstead | 4/21/1994 |
 | D-23975 | Cranberry Meadows | Cranberry Meadow Limited Parnership | 7/14/1989 |
 | D-24014 | Plan of Land,Lot Line CHange Plan | Vincent & Nancy Ternullo | 7/8/1987,9/14/1988,6/20/1995 |
@@ -741,7 +734,7 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | D-24647 | Cranberry Meadows As-Built Site Plan Phase I Site 8,5,2,4,6,7,10,9,11,3,13,1,14 | Cranberry Meadow Limited Parnership | 7/26/1995,8/11/1995,10/9/1995,3/12/1996,5/8/1996,5/24/1996,8/27/1996,4/16/1997,6/5/1997,9/9/1997,10/27/1997,6/9/1998,11/20/1998 |
 | D-24712 | Granite Village - Phase II | C&L Realty Trust | 3/8/1989 |
 | D-24760 | Plan of Land,Wentworth Heights | Theron P. Bailey Et. Ux., Ollie Bailey,Paul Wentworth | 6/1978,1/6/1981,4/18/1996,6/26/1996 |
-| D-24872 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,5/2/1996,4/18/2006 |
+| D-24872 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,9/29/1989,5/2/1996,4/18/2006 |
 | D-24879 | Cranberry Meadows As-Built Site Plan Phase I Site 8,5,2,4,6,7,10,9,11,3,13,1,14 | Cranberry Meadow Limited Parnership | 7/26/1995,8/11/1995,10/9/1995,3/12/1996,5/8/1996,5/24/1996,8/27/1996,4/16/1997,6/5/1997,9/9/1997,10/27/1997,6/9/1998,11/20/1998 |
 | D-24880 | Cranberry Meadows Phase II | Cranberry Meadows Limited Partnership | 9/4/1996,1/15/1997,1/25/1997,7/7/1997,9/1/1997,10/8/1997,11/5/1997 |
 | D-24891 | Lot Line Change Plan | Robert&Michele Elder & Celia E. Wilson Living Trust | 8/15/1996 |
@@ -768,6 +761,7 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | D-25483 | Plan of Land,Subdivision Plan | Mercy Mavris,Mavris Family Trust | 2/1973,3/1997 |
 | D-25500 | Map 10 Lot 32  Crossroads Industrial Park Lot 2  Site Plan | Lawrence & Carol Trahan | 3/24/1997 |
 | D-25534 | Cranberry Meadows As-Built Site Plan Phase I Site 8,5,2,4,6,7,10,9,11,3,13,1,14 | Cranberry Meadow Limited Parnership | 7/26/1995,8/11/1995,10/9/1995,3/12/1996,5/8/1996,5/24/1996,8/27/1996,4/16/1997,6/5/1997,9/9/1997,10/27/1997,6/9/1998,11/20/1998 |
+| D-25547 | Pope/Brook Office Park | David/Douglas Pope,Pope Housing, Inc. | 8/2/1984,1/21/1985,6/16/1986,3/1997,4/1997 |
 | D-25569 | Lot Consolidation Plan,Minor Subdivision Plat of Land,Site Plan,Parking Lot Expansion,Hannaford to Go | Shop 'N Save,Hannaford Bors. Co.,LLC | 1/5/1996,4/18/1997,1/6/1997,9/13/2001,7/8/2019 |
 | D-25578 | – | Edwin F Bezanson | 11/5/1996 |
 | D-25588 | Cranberry Meadows Phase II | Cranberry Meadows Limited Partnership | 9/4/1996,1/15/1997,1/25/1997,7/7/1997,9/1/1997,10/8/1997,11/5/1997 |
@@ -849,7 +843,7 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | D-27596 | Bartlett Brook Consominium | Reddy Home Builders, Inc. | 6/1997,5/1998,8/1998,9/1998,1/1999,3/1999,6/1999,7/1999,8/1999 |
 | D-27599 | Map 10 Lot 5 Subdivision Plan, Map 10 Lot 35 Site Plan | M.C.C. Northwoods L.L.C.,Martin Auger | 1/20/1999,7/20/2004 |
 | D-27627 | Plan of Land,Site Plan | Kenneth M. & Alice E. Woods,Contech, N.H.,184 Route 111 LLC | 11/1982,11/1982,2/1984,3/1984,12/1985,10/12/1999,8/29/2016,2/26/2020 |
-| D-27628 | Map 6 Lots 15,16,17 Consolidation & Lot Line Change Plan,Subdivision,Ashford Acres | Merle Ashford | 6/2/1999 |
+| D-27628 | Ashford Acres | Merle Ashford | 6/2/1999,6/2/1999,6/2/1999 |
 | D-27630 | Lot Change Heyward Hills | Dean Howard Const. Inc. | 10/11/1999 |
 | D-27797 | "Colby Corner" Condominiums, Colby Corner | Dean Howard, P.B.&T. Service Corp. Inc., 156 LLC | 5/31/1989,7/11/1995,11/5/1998,1/3/2000 |
 | D-27906 | Subdivision Plan,Lot Line Change Plan | Dennis & Elizabeht Bilodeau | 7/7/1999,1/30/2001 |
@@ -1013,7 +1007,7 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | D-34051 | Map 10 Lot 38 Commercial Site Plan,Amended Site Plan | MSA Properties at Owens Court, L.L.C. | 1/5/2004,3/24/2006 |
 | D-34053 | East Hampstead Citgo,Map 18 Lot 17 Site Plan Amendment | Bruce H. Worthen,CCE#1, LLC | 10/10/2004,5/2006 |
 | D-34069 | Angle Pond Woods As-Built Site Plan | Centerview Hollow Land Company, L.L.C. | 5/26/2005,6/27/2005,8/19/2005,11/16/2005,12/20/2005,3/11/2006,5/4/2006,8/10/2006,10/20/2006,6/7/2007,9/5/2007,12/27/2007,5/27/2008,3/10/2009,6/19/2009,7/20/2009,9/8/2009,10/20/2009,12/11/2009 |
-| D-34074 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,5/2/1996,4/18/2006 |
+| D-34074 | Site Plan for Parcel D,Change of Use Plan | John Gigante,Phillips Automotive,William Phillips | 8/1978,4/1979,10/1979,5/1980,10/28/1986,9/29/1989,5/2/1996,4/18/2006 |
 | D-34096 | Site Plan,Walgreens Store #10378 | Andrew Kloack,Arista Development, LLC,288 Sandown Road LLC | 9/9/1985,2/27/2006,8/10/2006 |
 | D-34097 | Subdivision Plan of Land,Lot Line Adjustment Plan,Site Development Plan | Karl & Natalie Benner,Lyn Kutzelman & Hampstead Academy | 1/10/1986,7/12/1993,11/7/1993,2/11/2004,3/2004,6/5/2006,10/29/2018 |
 | D-34127 | Site Plan,Walgreens Store #10378 | Andrew Kloack,Arista Development, LLC,288 Sandown Road LLC | 9/9/1985,2/27/2006,8/10/2006 |
@@ -1131,8 +1125,8 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | D-39162 | Site&Utility Plan | ENKI, LLC | 1/11/2013 |
 | D-39255 | Map 17 Parcel 89 Boundary Plan,Amended Commercial Site Plan | 416 Emerson Avenue Realty, LLC.,Brooks Properties,Quick Stop Properties, LLC | 5/1/2004,1/25/2007,5/30/2008,10/24/2015,10/2018 |
 | D-39358 | Map 6 Lot 26 Basic Site Plan | Sweet Baby Vineyards, LLC | 12/8/2015 |
-| D-39791 | Lot Consolidation Plan,Easement Plan | Roman Catholic Bishop of Manchester/Hampstead School District | 9/8/1994,7/24/2014,9/20/2018 |
-| D-39792 | Lot Consolidation Plan,Easement Plan | Roman Catholic Bishop of Manchester/Hampstead School District | 9/8/1994,7/24/2014,9/20/2018 |
+| D-39791 | Lot Consolidation & Easement Plans | Roman Catholic Bishop of Manchester/Hampstead School District | 9/8/1994,7/24/2014,7/24/2014,9/20/2018 |
+| D-39792 | Lot Consolidation & Easement Plans | Roman Catholic Bishop of Manchester/Hampstead School District | 9/8/1994,7/24/2014,7/24/2014,9/20/2018 |
 | D-39933 | Map 2 Lot 52 Subdivision Plan | Estate of Jeanne Lanpher, Brighton Drive, Inc. | 3/17/2015,5/3/2016 |
 | D-39973 | Site Development Plan | Dr. James Holland | 8/7/2002,12/21/2016 |
 | D-40023 | Plan of Land,Site Plan | Kenneth M. & Alice E. Woods,Contech, N.H.,184 Route 111 LLC | 11/1982,11/1982,2/1984,3/1984,12/1985,10/12/1999,8/29/2016,2/26/2020 |
@@ -1152,7 +1146,7 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | (D-)40954 | Map 17 Lot 25 Subdivision Plan,Condominium Floor Plan | Ernest B. Baldwin 2001 Revocable Trust,Healyford Realty, LLC | 1/19/2017,7/18/2018 |
 | (D-)41001 | Lot Line Change Plan | Brighton Drive Inc | 3/30/2018 |
 | (D-)41071 | Lot Line Change | Ernest R. Brown Construction LLC&Gladys Houle | 1/8/2018,9/26/2018 |
-| (D-)41105 | Lot Consolidation Plan,Easement Plan | Roman Catholic Bishop of Manchester/Hampstead School District | 9/8/1994,7/24/2014,9/20/2018 |
+| (D-)41105 | Lot Consolidation & Easement Plans | Roman Catholic Bishop of Manchester/Hampstead School District | 9/8/1994,7/24/2014,7/24/2014,9/20/2018 |
 | (D-)41155 | Map 17 Parcel 89 Boundary Plan,Amended Commercial Site Plan | 416 Emerson Avenue Realty, LLC.,Brooks Properties,Quick Stop Properties, LLC | 5/1/2004,1/25/2007,5/30/2008,10/24/2015,10/2018 |
 | (D-)41182 | Map 3 Lot 113 Survey Plan | Kenneth A. Fessler | 10/30/2018 |
 | (D-)41184 | Map 4 Lots 74,52,42 Plan of Land | Catherine L. Williams Tust | 10/4/2018 |
@@ -1163,8 +1157,8 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | (D-)41432 | Plan of Land,Proposed Court Lighting | Elie & Bessie Cohen Foundation Camps | 2/1985,9/10/1998,10/4/2010,3/21/2019 |
 | (D-)41433 | Site & Layout Plan | D.E. Barlow & Son,W&C Real Estate Trust | 1/10/2001,9/3/2018 |
 | (D-)41507 | Subdivision Plan of Land,Lot Line Adjustment Plan,Site Development Plan | Karl & Natalie Benner,Lyn Kutzelman & Hampstead Academy | 1/10/1986,7/12/1993,11/7/1993,2/11/2004,3/2004,6/5/2006,10/29/2018 |
-| (D-)41584 | Amended Site Plan | H&C Ashford,, LLC | 6/2018 |
-| (D-)41585 | Amended Site Plan | H&C Ashford,, LLC | 6/2018 |
+| (D-)41584 | Carriage Lane & Charleston Ridge Road | H&C Ashford, LLC | 6/2018,6/2018 |
+| (D-)41585 | Carriage Lane & Charleston Ridge Road | H&C Ashford, LLC | 6/2018,6/2018 |
 | (D-)41586 | Map 6 Lot 108 Site Plan,Proposed Site Plan,Amended Site Plan | Hampstead Self Storage,M&M Francoeur & Son, LLC | 2/13/2001,2/22/2017,10/16/2019 |
 | (D-)41622 | Map 11 Lot 271 Subdivision Plan | Bayberry Realty Trust | 1/2019 |
 | (D-)41641 | Map 8A Lots 5&10 Lot Line Adjustment Plat | Hastings Family Cottages, LLC & Douglas J. Griffin | 7/23/2019 |
@@ -1223,9 +1217,6 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | (D-)43816 | Subdivision Plan | William&Theresa Dunn | 3/8/2023 |
 | D-8245/6 | Site Plan | TEA-BRC INC. | 11/6/1978 |
 | D-8413/4 | East Village Apartments | Lewis Builders, Inc. | 9/1978,10/1978 |
-| D-11453/5 | Plan of Land,Site Plan | Kenneth M. & Alice E. Woods,Contech, N.H.,184 Route 111 LLC | 11/1982,11/1982,2/1984,3/1984,12/1985,10/12/1999,8/29/2016,2/26/2020 |
-| D-25538/47 | Pope/Brook Office Park | David/Douglas Pope,Pope Housing, Inc. | 8/2/1984,1/21/1985,6/16/1986,3/1997,4/1997 |
-| D-12329/441 | Plan of Land,Site Plan | Kenneth M. & Alice E. Woods,Contech, N.H.,184 Route 111 LLC | 11/1982,11/1982,2/1984,3/1984,12/1985,10/12/1999,8/29/2016,2/26/2020 |
 | D-20200/336 | Pope/Brook Office Park | David/Douglas Pope,Pope Housing, Inc. | 8/2/1984,1/21/1985,6/16/1986,3/1997,4/1997 |
 | Lot Line Adjustment Plan | (D-)43803 | Robin&Edward Zaremba & Matthew&Kristen Auger | 1/31/2023 |
 | 63 | – | Maurice Randall | 8/1963 |
@@ -1241,7 +1232,7 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | 252 | – | Richard Wood | 8/1963 |
 | 283 | – | Co-Rec, Inc. | 8/1964 |
 | 303 | Plan of Land | Charles W. Lindquist, Et. Ux. | 8/1964 |
-| 00334 | – | Arthur J. Spollett | 6/1915 |
+| 00334 | Boston & Maine Railroad | Arthur J. Spollett | 6/1915,6/1915 |
 | 339 | Plan of Land | George D. Merrill | 10/1964 |
 | 0372 | Plan of Camp Lots | Lemuel & Ethel Ells | 3/26/1927 |
 | 379 | Plan of Lots,Revised Parking Site Plan | Dana F. Stratton, Diocese of Manchester | 8/1964,11/1996,6/9/1997 |
@@ -1258,7 +1249,7 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | 847 | Plan of Land | John H. Wagner, Heirs | 7/1965 |
 | 916 | Butman Hill | Howarld Builders Inc. | 5/1967 |
 | 0940 | Sunset Lake Development | Maurice Randall | 8/1945 |
-| 947 | Subdivision of Sanborn's Islan | Jos. Colette | 9/1959 |
+| 947 | Subdivision of Sanborn's Islan | Jos. Colette | 9/1959,9/1959 |
 | 1038 | Plan of Land,Site Plan,Addition Plan,As-Built Site Plan | Lewis Darling,Paul & Dorothy Auger,Martin Auger Management, LLC | 7/1967,12/1973,6/4/1984,10/8/1985,1/26/1989,5/8/1992,6/5/2000,1/13/2003 |
 | 1050 | Plan of Land | Martin M. Feuer | 11/1967 |
 | 01066 | Plan of Land | – | 1/1942 |
@@ -1291,7 +1282,6 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | 1798 | – | Grace E. Southwick | 5/1970 |
 | 1802 | Pine Acre Park | Pine Acre Park | 5/1970 |
 | 1809 | – | Howard S. Richter | 10/1969 |
-| 1820 | Hampstead Middle School | Hampstead School District | 5/1970,7/1980 |
 | 01827 | – | Ernest & Evelyn Christensen | 10/1951 |
 | 01828 | Camp Lots Sunset Lake | G.G. Benson | 8/20/1950 |
 | 1831 | – | Barbara H. Mills | 4/1970 |
@@ -1335,7 +1325,7 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 | 02888 | Land in Hampstead, N.H. | Paul C. & Gladys V. Gibbons | 12/1958 |
 | 02889 | East Shore Drive | – | 5/1959 |
 | 02890 | Gibbons Development | Gibbons & Salsman,Gladys V. Gibbons | 3/1959,8/1961 |
-| 02891 | Subdivision of Sanborn's Islan | Jos. Colette | 9/1959 |
+| 02891 | Subdivision of Sanborn's Islan | Jos. Colette | 9/1959,9/1959 |
 | 02996 | 2/23/1960 | Hazel G. Crago | 2/23/1960 |
 | 03039 | Subdivision of Land | J.G. Hill | 9/13/1960 |
 | 03040 | Island Pond Subdivision | Julies W. Emmert | 7/1960 |

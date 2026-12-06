@@ -20,11 +20,23 @@
     "height": 800,
     "sha1": "cb51b614992d322d56974b1a673f396dc2bcdd1c"
    },
-   "AH11-2025GroupPhoto.jpg": {
-    "name": "AH11-2025GroupPhoto",
+   "AH13-2025GroupPhoto.jpg": {
+    "name": "AH13-2025GroupPhoto",
     "width": 5712,
     "height": 4284,
     "sha1": "5b28d01e90d9bdd3de8e201d9e082ae1b91cd642"
+   },
+   "AH16-2025a.jpg": {
+    "name": "AH16-2025a",
+    "width": 2268,
+    "height": 4032,
+    "sha1": "2468e6ecd9060454a5c3ff4b38d4449878688f53"
+   },
+   "AH16-2025b.jpg": {
+    "name": "AH16-2025b",
+    "width": 4032,
+    "height": 2268,
+    "sha1": "e76c2ef4f8d9d5b4c9ac6ea404bdba557bb94a6b"
    },
    "AHP-2026.png": {
     "name": "AHP-2026",
@@ -50,6 +62,18 @@
     "height": 800,
     "sha1": "9df8365074719556b4298524ba84e53efe44016b"
    },
+   "DaH2-2026b.jpg": {
+    "name": "DaH2-2026b",
+    "width": 4032,
+    "height": 2268,
+    "sha1": "beff6df4c71f0dca80c59b0e571048ce36f1329d"
+   },
+   "DaH3-2025a.jpg": {
+    "name": "DaH3-2025a",
+    "width": 2268,
+    "height": 4032,
+    "sha1": "485df7c541606295ec5fa7e4519e4420477d811b"
+   },
    "DaH6-2026.png": {
     "name": "DaH6-2026",
     "width": 700,
@@ -68,11 +92,35 @@
     "height": 800,
     "sha1": "3a56ff127632be1bdbd33302c770c3ab0c663fae"
    },
+   "DaH8-2026b.jpg": {
+    "name": "DaH8-2026b",
+    "width": 2825,
+    "height": 1589,
+    "sha1": "9bb6f459601f6e4b400b954f4415d0b1bbe7f60c"
+   },
    "DaHK-2026.png": {
     "name": "DaHK-2026",
     "width": 700,
     "height": 800,
     "sha1": "0ba0d00e1689cd60c76cb8ff9b930cae87866d2b"
+   },
+   "DeH5-2026a.jpg": {
+    "name": "DeH5-2026a",
+    "width": 2268,
+    "height": 4032,
+    "sha1": "289b818fb964c22acf3bf266edce301ebf33bb66"
+   },
+   "DeH5-2026b.jpg": {
+    "name": "DeH5-2026b",
+    "width": 2268,
+    "height": 4032,
+    "sha1": "8904b8101ee540c64b6154d663d2adfe78882753"
+   },
+   "DeH6-2026.jpg": {
+    "name": "DeH6-2026",
+    "width": 2268,
+    "height": 4032,
+    "sha1": "b59619b00cbd4b2ad34dd5c7800ce00c731ba01e"
    },
    "HK1-2026.png": {
     "name": "HK1-2026",
@@ -151,6 +199,54 @@
     "width": 700,
     "height": 800,
     "sha1": "3889560e5e7b149ae3886651f0e9b4eb97cd00c4"
+   },
+   "HS5-2026.png": {
+    "name": "HS5-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "ca0df5e586494917235f51402a5db7eb6a3027c4"
+   },
+   "HS5-2026a.jpg": {
+    "name": "HS5-2026a",
+    "width": 2268,
+    "height": 4032,
+    "sha1": "35506aa2f198a5ecefda01c49d581eba606c4422"
+   },
+   "HS5-2026b.jpg": {
+    "name": "HS5-2026b",
+    "width": 2268,
+    "height": 4032,
+    "sha1": "3b125a5dcf1c866278cd897ad25f5c77686fddd3"
+   },
+   "HS6-2026.png": {
+    "name": "HS6-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "507681d4d2c6f6447b59f17bb056af0f692c9082"
+   },
+   "HS6-2026a.jpg": {
+    "name": "HS6-2026a",
+    "width": 2268,
+    "height": 4032,
+    "sha1": "cba343585c5bd8a79aa79120247414268e6747e9"
+   },
+   "HS7-2026.png": {
+    "name": "HS7-2026",
+    "width": 700,
+    "height": 800,
+    "sha1": "5c42f6c46b63b1062be8b198eb678b151ec722cf"
+   },
+   "HS7-2026a.jpg": {
+    "name": "HS7-2026a",
+    "width": 2268,
+    "height": 4032,
+    "sha1": "cf1888576678a4a8b5e33515950f7d76f8683f62"
+   },
+   "HS7-2026b.jpg": {
+    "name": "HS7-2026b",
+    "width": 4032,
+    "height": 2268,
+    "sha1": "71b7c05dd88c70ad4252ba722123b70970a31fe1"
    }
   }
  }
