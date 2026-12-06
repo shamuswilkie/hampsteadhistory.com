@@ -1,0 +1,62 @@
+/* Share button and its box (top left, under the basemap button); see js/share.js */
+
+.share-button {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    color: #333;
+}
+.share-button svg { width: 18px; height: 18px; }
+
+/* Same size as the basemap button above it (Leaflet's: 36px, 44px on touch screens) */
+.leaflet-bar.share-control a.share-button { width: 36px; height: 36px; }
+.leaflet-touch .leaflet-bar.share-control a.share-button { width: 44px; height: 44px; }
+.leaflet-control.share-control { position: relative; }
+
+.share-box {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 8px);
+    width: min(340px, calc(100vw - 80px));
+    box-sizing: border-box;
+    padding: 10px;
+    background: #fff;
+    border-radius: 5px;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+    font: 13px sans-serif;
+    color: #333;
+    z-index: 1000;
+}
+.share-box[hidden] { display: none; }
+.share-title { font-weight: 600; margin-bottom: 6px; }
+.share-url {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 5px 6px;
+    font: 12px monospace;
+    border: 1px solid #bbb;
+    border-radius: 3px;
+    background: #f7f7f7;
+}
+.share-buttons { display: flex; gap: 6px; margin-top: 8px; }
+.share-buttons button {
+    font: 13px sans-serif;
+    padding: 4px 12px;
+    border: 1px solid #2b579a;
+    border-radius: 3px;
+    background: #2b579a;
+    color: #fff;
+    cursor: pointer;
+}
+.share-buttons button + button { background: #fff; color: #2b579a; }
+.share-note { margin-top: 6px; font-size: 12px; color: #1b5e20; }
+.share-note:empty { display: none; }
+
+@media (hover: none) and (pointer: coarse) {
+    .share-button svg { width: 22px; height: 22px; }
+    .share-box { font-size: 15px; }
+    .share-buttons button { font-size: 15px; padding: 8px 14px; }
+}
+
+/* Hidden while the basemap list is open (the list would push it down the screen) */
+body:has(.leaflet-control-layers-expanded) .share-control { visibility: hidden; }

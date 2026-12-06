@@ -1,0 +1,23 @@
+/* Picking among overlapping features (see js/pick.js) */
+
+/* Over something that can be chosen */
+.leaflet-container.pick-pointer { cursor: pointer; }
+
+/* "2 of 3 here: click again for the next", by the pointer for a moment */
+.pick-note {
+    position: fixed;
+    z-index: 1100;
+    max-width: 260px;
+    padding: 3px 9px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    font: 12px sans-serif;
+    color: #333;
+    pointer-events: none;
+}
+.pick-note[hidden] { display: none; }
+
+@media (hover: none) and (pointer: coarse) {
+    .pick-note { font-size: 14px; }
+}

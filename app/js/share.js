@@ -1,0 +1,133 @@
+// Share button (top left, under the basemap button): makes a link to the view
+// on screen, to send to someone. Opening the link shows them the same map:
+// position and zoom, basemaps (with Overlay, their order and how solid each
+// is), LiDAR, walls, plans, bounds, plan years, the open plan or marker card
+// and the search. settings.js reads the links; its notes list what's in them.
+//
+// The button opens a small box with the link, a Copy button, and on phones
+// (and other browsers that offer it) a Share… button for the system's share
+// sheet. Not on the editor page.
+
+import { map } from "./map.js";
+import { loadSettings } from "./settings.js";
+import { preset, presetName } from "./presets.js";
+import { basemapsForLink } from "./basemaps.js";
+import { chosenPlanId } from "./plans.js";
+import { chosenMarkerId } from "./markers.js";
+import { autoClose } from "./utils.js";
+import { searchForLink } from "./search.js";
+
+// The address for the view on screen
+export function shareLink() {
+    const s = loadSettings();
+    const d = preset.defaults;
+    const c = map.getCenter();
+    const z = Math.round(map.getZoom() * 100) / 100;
+    const parts = [
+        "v=" + c.lat.toFixed(5) + "," + c.lng.toFixed(5) + "," + z,
+        "b=" + basemapsForLink()
+    ];
+    const lidar = (s.lidar || d.lidar || "OFF").toLowerCase();
+    parts.push("l=" + (lidar === "off" ? "off" :
+        [lidar, Math.round(s.opacity ?? d.opacity ?? 80), s.blend || d.blend || "normal"].join(",")));
+    parts.push("w=" + (s.walls || d.walls || "OFF").toLowerCase());
+    parts.push("p=" + (s.plans || d.plans || "OFF").toLowerCase());
+    const markers = (s.markers || d.markers || "ALL").toUpperCase();
+    parts.push("m=" + (markers === "ON" ? "all" : markers.toLowerCase()));
+    if (Array.isArray(s.planYears) && s.planYears.length === 2) parts.push("y=" + s.planYears.join("-"));
+    const plan = chosenPlanId(), marker = chosenMarkerId();
+    if (plan !== null) parts.push("s=plan-" + plan);
+    else if (marker !== null) parts.push("s=marker-" + marker);
+    const search = searchForLink();
+    if (search) parts.push("q=" + encodeURIComponent(search.q) + "&qm=" + search.mode);
+    return location.origin + location.pathname + "?" + parts.join("&");
+}
+
+const SHARE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" ' +
+    'd="M18 16.1c-.8 0-1.5.3-2 .8l-7.1-4.2c.1-.2.1-.5.1-.7s0-.5-.1-.7L16 7.2c.5.5 1.2.8 2 .8 1.7 0 3-1.3 3-3s-1.3-3-3-3-3 1.3-3 3' +
+    'c0 .2 0 .5.1.7L8 9.8C7.5 9.3 6.8 9 6 9c-1.7 0-3 1.3-3 3s1.3 3 3 3c.8 0 1.5-.3 2-.8l7.1 4.2c-.1.2-.1.4-.1.6 0 1.6 1.3 2.9 2.9 2.9' +
+    's2.9-1.3 2.9-2.9-1.3-2.9-2.8-2.9z"/></svg>';
+
+const ShareControl = L.Control.extend({
+    options: { position: "topleft" },
+
+    onAdd: function () {
+        const bar = L.DomUtil.create("div", "leaflet-bar leaflet-control share-control");
+        const button = L.DomUtil.create("a", "share-button", bar);
+        button.href = "#";
+        button.title = "Share this view";
+        button.setAttribute("role", "button");
+        button.setAttribute("aria-label", "Share this view");
+        button.innerHTML = SHARE_ICON;
+
+        const box = this._box = L.DomUtil.create("div", "share-box", bar);
+        box.hidden = true;
+        box.innerHTML = `
+            <div class="share-title">Link to this view</div>
+            <input type="text" class="share-url" readonly aria-label="Link to this view">
+            <div class="share-buttons">
+                <button type="button" data-share="copy">Copy link</button>
+                ${navigator.share ? '<button type="button" data-share="system">Share…</button>' : ""}
+            </div>
+            <div class="share-note" role="status" aria-live="polite"></div>`;
+        L.DomEvent.disableClickPropagation(bar);
+        L.DomEvent.disableScrollPropagation(bar);
+
+        L.DomEvent.on(button, "click", e => {
+            L.DomEvent.preventDefault(e);
+            if (box.hidden) this.open(); else this.close();
+        });
+        box.addEventListener("click", e => {
+            const btn = e.target.closest("[data-share]");
+            if (btn) this[btn.dataset.share === "copy" ? "copy" : "system"]();
+        });
+        box.querySelector(".share-url").addEventListener("focus", e => e.target.select());
+        return bar;
+    },
+
+    open: function () {
+        const input = this._box.querySelector(".share-url");
+        input.value = shareLink();
+        this._box.querySelector(".share-note").textContent = "";
+        this._box.hidden = false;
+        // Selected, ready to copy (not on touch screens, where it'd bring up the keyboard)
+        if (window.matchMedia("(hover: hover)").matches) { input.focus(); input.select(); }
+        restartTimer();
+    },
+
+    close: function () {
+        this._box.hidden = true;
+    },
+
+    copy: async function () {
+        const input = this._box.querySelector(".share-url");
+        const note = this._box.querySelector(".share-note");
+        try {
+            await navigator.clipboard.writeText(input.value);
+            note.textContent = "Copied: paste it into an email or message.";
+        } catch (err) {
+            input.focus();
+            input.select();
+            try { document.execCommand("copy"); note.textContent = "Copied: paste it into an email or message."; }
+            catch (err2) { note.textContent = "Select the link above and copy it."; }
+        }
+    },
+
+    system: async function () {
+        try {
+            await navigator.share({ title: document.title, url: this._box.querySelector(".share-url").value });
+            this.close();
+        } catch (err) { /* Cancelled */ }
+    }
+});
+
+let restartTimer = function () {};
+
+if (presetName !== "edit") {
+    const control = new ShareControl().addTo(map);
+    const bar = control.getContainer();
+    // Closes like the other panels: a tap elsewhere, or a pause (utils.js)
+    restartTimer = autoClose([bar], () => control.close(), () => !control._box.hidden);
+    // The view changed: the box's link is out of date, so it closes
+    map.on("movestart baselayerchange", () => { if (!control._box.hidden) control.close(); });
+}

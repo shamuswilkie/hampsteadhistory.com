@@ -1,8 +1,8 @@
 // Basemaps: the grouped basemap list (top-left button), overlaying several
 // basemaps (each see-through, in an order you choose), and the saved choice.
 
-import { map } from "./map.js";
-import { saved, saveSettings } from "./settings.js";
+import { map, bottomButtonsRow } from "./map.js";
+import { saved, saveSettings, basemapSlug } from "./settings.js";
 import { preset } from "./presets.js";
 import { autoClose } from "./utils.js";
 
@@ -146,6 +146,26 @@ let stack = (Array.isArray(saved.basemapStack) ? saved.basemapStack : []).filter
 if (!stack.length) stack = [currentBasemapName];
 let opacity = Object.assign({}, saved.basemapOpacity || {});
 
+// A shared link's basemaps (settings.js): one, or several stacked (Overlay)
+if (saved.sharedBasemaps) {
+    const bySlug = {};
+    Object.keys(basemapLayers).forEach(name => { bySlug[basemapSlug(name)] = name; });
+    const list = saved.sharedBasemaps.filter(b => bySlug[b.slug]);
+    if (list.length) {
+        stack = list.map(b => bySlug[b.slug]);
+        list.forEach(b => { if (b.opacity !== null) opacity[bySlug[b.slug]] = b.opacity; });
+        overlay = stack.length > 1;
+        currentBasemapName = overlay ? stack[stack.length - 1] : stack[0];
+    }
+}
+
+// What the Share button (share.js) puts in a link: top first, with how solid
+// each one above the bottom is
+export function basemapsForLink() {
+    const list = shown();
+    return list.map((name, i) => basemapSlug(name) + (i < list.length - 1 ? ":" + opacityOf(name, i, list) : "")).join(",");
+}
+
 function shown() {
     return overlay ? stack : [currentBasemapName];
 }
@@ -250,8 +270,11 @@ const BasemapControl = L.Control.extend({
 
     expand: function () {
         this._container.classList.add("leaflet-control-layers-expanded");
-        // Fit the list on the screen (scrolls if it's longer)
-        const room = this._map.getSize().y - (this._container.offsetTop + 50);
+        // Fit the list on the screen, above the lowest row of bottom-right
+        // buttons and the loading notice beside them (scrolls if it's longer)
+        const row = bottomButtonsRow();
+        const bottom = row ? row.top - 8 : this._map.getContainer().getBoundingClientRect().bottom - 50;
+        const room = Math.max(120, Math.round(bottom - this._section.getBoundingClientRect().top));
         this._section.style.maxHeight = room + "px";
         this._section.classList.toggle("leaflet-control-layers-scrollbar", room < this._section.scrollHeight);
         return this;

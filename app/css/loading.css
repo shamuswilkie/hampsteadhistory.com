@@ -1,5 +1,6 @@
-/* Loading notice, bottom-left (see js/loading.js). It fades in only after
-   0.3 s, so quick loads (e.g. tiles already stored) don't make it flicker. */
+/* Loading notice, bottom-left (see js/loading.js), which lines it up with the
+   lowest bottom-right buttons. It fades in only after 0.3 s, so quick loads
+   (e.g. tiles already stored) don't make it flicker. */
 
 .loading-indicator {
     position: fixed;
@@ -8,13 +9,17 @@
     z-index: 900;
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
+    gap: 7px;
+    box-sizing: border-box;
+    padding: 0 10px;
+    white-space: nowrap;
+    overflow: hidden;
     background: rgba(255, 255, 255, 0.92);
     border-radius: 4px;
     box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
     font-family: sans-serif;
-    font-size: 12px;
+    font-size: 14px;
+    font-weight: 600;
     color: #333;
     pointer-events: none; /* Never blocks the map */
     opacity: 0;
@@ -29,7 +34,18 @@
     display: none;
 }
 
+.loading-text { display: flex; gap: 5px; min-width: 0; }
+.loading-word { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.loading-count { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+
+/* Touch screens: the buttons are bigger, so there's room for bigger text */
+@media (hover: none) and (pointer: coarse) {
+    .loading-indicator { font-size: 15px; }
+    .loading-spinner { width: 16px; height: 16px; }
+}
+
 .loading-spinner {
+    flex: 0 0 auto;
     width: 12px;
     height: 12px;
     border: 2px solid #c8d3e6;

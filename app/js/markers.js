@@ -26,12 +26,13 @@
 // (Lines: the town line without the markers).
 
 import { map } from "./map.js";
-import { saved, saveSettings } from "./settings.js";
+import { saved, saveSettings, sharedPick } from "./settings.js";
 import { fetchJSON } from "./utils.js";
 import { preset } from "./presets.js";
 import { openGallery, closeGallery, isGalleryOpen } from "../../assets/gallery/gallery.js";
 import { planGalleryItems, planHasImages, unpinPlan } from "./plans.js";
 import { highlight } from "./highlight.js";
+import { registerPick, pickClick, pickDouble, pickingOn } from "./pick.js";
 
 // "ALL", "LINES" or "OFF" ("ON" is the old name for "ALL")
 function markersChoice(val) {
@@ -333,16 +334,6 @@ function draw(data) {
         if (hiddenId !== null && f.properties.id === hiddenId) return;
         const marker = L.circleMarker(latlngOf(f), markerStyle(f.properties));
         marker.feature = f;
-        marker.on("mouseover", function () {
-            if (!canHover.matches || !tooltipsOn) return;   // Off in the editor, which highlights for itself
-            if (marker !== chosen) marker.setStyle(markerStyle(f.properties, "hover"));
-            showCard(marker);
-        });
-        marker.on("mouseout", function () {
-            if (!canHover.matches || !tooltipsOn) return;
-            if (marker !== chosen) marker.setStyle(markerStyle(f.properties));
-            hideCard();
-        });
         if (chosen && chosen.feature.properties.id === f.properties.id) {
             chosen = marker;
             marker.setStyle(markerStyle(f.properties, "chosen"));
@@ -353,21 +344,64 @@ function draw(data) {
     });
 }
 
+// A click or double click on a marker: pick.js chooses among everything
+// there (a marker on a plan...); the editor does its own choosing
 function onClick(e) {
     L.DomEvent.stopPropagation(e);
     if (chooseOverride) return chooseOverride(e);
-    hideCard();
-    choose(e.target);
-    // With the gallery open, a click shows this marker's images instead
-    if (isGalleryOpen() && !showImages(e.target.feature.properties, null, "same")) closeGallery();
+    pickClick(e);
 }
 
 function onDoubleClick(e) {
     L.DomEvent.stopPropagation(e);   // Not a zoom
     if (chooseOverride) return;
-    choose(e.target);
-    showImages(e.target.feature.properties, null, isGalleryOpen() ? "same" : null);
+    pickDouble(e);
 }
+
+function clickMarker(marker) {
+    hideCard();
+    choose(marker);
+    // With the gallery open, a click shows this marker's images instead
+    if (isGalleryOpen() && !showImages(marker.feature.properties, null, "same")) closeGallery();
+}
+
+function openMarker(marker) {
+    choose(marker);
+    showImages(marker.feature.properties, null, isGalleryOpen() ? "same" : null);
+}
+
+// Mouse over a marker (pick.js decides which, when things overlap)
+let hoveredMarker = null;
+function hoverMarker(marker) {
+    if (!canHover.matches || !tooltipsOn) marker = null;   // Off in the editor, which highlights for itself
+    if (hoveredMarker === marker) return;
+    if (hoveredMarker && hoveredMarker !== chosen) hoveredMarker.setStyle(markerStyle(hoveredMarker.feature.properties));
+    hoveredMarker = marker;
+    if (!marker) return hideCard();
+    if (marker !== chosen) marker.setStyle(markerStyle(marker.feature.properties, "hover"));
+    showCard(marker);
+}
+
+// ---------- Picking (pick.js) ----------
+
+const PICK_SLACK_PX = 4;   // A little beyond a marker's edge still counts
+
+registerPick({
+    key: "markers",
+    on: () => pickingOn && map.hasLayer(markersLayer),
+    hits: function (latlng, point) {
+        const found = [];
+        markersLayer.eachLayer(function (marker) {
+            const d = map.latLngToContainerPoint(marker.getLatLng()).distanceTo(point);
+            if (d <= marker.getRadius() + PICK_SLACK_PX) found.push({ item: marker, size: d / 1e9 });   // Points before shapes; nearest first
+        });
+        return found;
+    },
+    hover: marker => hoverMarker(marker),
+    choose: clickMarker,
+    open: openMarker,
+    chosen: () => chosen
+});
 
 // ---------- The full card (bottom-left corner, where the plans' card goes) ----------
 
@@ -426,8 +460,20 @@ map.on("click planchosen", unchoose);   // Empty map, or a plan chosen
 
 let dataReplaced = false;
 fetchJSON(new URL("../data/TownBoundaryMarkers.geojson", import.meta.url), function (data) {
-    if (!dataReplaced) draw(data);
+    if (dataReplaced) return;
+    draw(data);
+    // A shared link's marker (settings.js): its card opens, if markers are showing
+    if (sharedPick && sharedPick.kind === "marker" && map.hasLayer(markersLayer)) {
+        markersLayer.eachLayer(function (marker) {
+            if (marker.feature.properties.id === sharedPick.id) choose(marker);
+        });
+    }
 });
+
+// The marker whose card is open, for a shared link (share.js)
+export function chosenMarkerId() {
+    return chosen ? chosen.feature.properties.id : null;
+}
 
 // "ALL" (line and markers), "LINES" (just the line) or "OFF"
 export function setMarkers(val) {

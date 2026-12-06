@@ -61,6 +61,24 @@ const HomeControl = L.Control.extend({
     }
 });
 
+// The lowest row of the bottom-right buttons, on screen (the home button on a
+// desktop, the whole row on a phone): the loading notice lines up with it
+// (loading.js) and the basemap list stops above it (basemaps.js)
+export function bottomButtonsRow() {
+    const controls = [...document.querySelectorAll(".leaflet-bottom.leaflet-right .leaflet-control")]
+        .filter(el => !el.classList.contains("leaflet-control-attribution") && el.offsetParent !== null)
+        .map(el => el.getBoundingClientRect())
+        .filter(r => r.height > 0);
+    if (!controls.length) return null;
+    const lowest = Math.max(...controls.map(r => r.bottom));
+    const row = controls.filter(r => r.bottom > lowest - 4);
+    return {
+        top: Math.min(...row.map(r => r.top)),
+        bottom: lowest,
+        left: Math.min(...row.map(r => r.left))
+    };
+}
+
 // Bottom-right corner, stacked above the attribution, from the top:
 // + / -, then "show me where I am", then home.
 // (Leaflet stacks bottom-corner controls upward, so they're added bottom first.)
