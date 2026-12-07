@@ -16,7 +16,7 @@
     position: fixed;
     top: 10px;
     bottom: 10px;                  /* The panel scrolls rather than running off a short screen */
-    left: 60px;                    /* Clear of the basemap button */
+    left: calc(var(--top-left-right, var(--basemap-right, 46px)) + 14px);   /* Clear of the basemap and share buttons */
     right: calc(10px + var(--gallery-dock, 0px));   /* Clear of a docked image gallery */
     z-index: 900;                  /* Above the map, below Leaflet's controls (1000) so the basemap list opens on top */
     display: flex;
@@ -73,6 +73,15 @@
 
 /* Rows are spaced like the buttons within them, except that Blend sits
    right under LiDAR, since the two work together */
+/* A row with two buttons (On / Off): the first spans the first two columns,
+   so Off lines up under the other rows' Off */
+.lidar-toggle .control-row > button:first-of-type:nth-last-of-type(2) { grid-column: span 2; }
+
+/* The editor's "NH Walls:" row needs a wider label column */
+.lidar-toggle:has([data-group="nhwalls"]) .control-row {
+    grid-template-columns: 60px repeat(3, 1fr);
+}
+
 .lidar-toggle .control-row + .control-row {
     margin-top: 5px;
 }
@@ -122,8 +131,8 @@
         top: 10px;
         right: calc(10px + var(--gallery-dock, 0px));
         z-index: 1003;
-        width: 44px;
-        height: 44px;
+        width: var(--top-button-size, 44px);    /* Same as the basemap button (basemaps.js) */
+        height: var(--top-button-size, 44px);
         padding: 0;
         border: none;
         border-radius: 4px;
@@ -163,6 +172,10 @@
         grid-template-columns: 50px repeat(3, minmax(60px, 1fr));
     }
 
+    .lidar-toggle:has([data-group="nhwalls"]) .control-row {
+        grid-template-columns: 68px repeat(3, minmax(60px, 1fr));
+    }
+
     .lidar-toggle button {
         min-height: 40px;
         font-size: 13px;
@@ -185,6 +198,7 @@
 
 @media (max-width: 600px) {
     .controls-stack {
+        left: 60px;                /* The open panel may cover the share button: it's a pop-up here */
         bottom: 80px;              /* Just above the row of map buttons and the credits line */
         flex-direction: column;
         align-items: flex-end;

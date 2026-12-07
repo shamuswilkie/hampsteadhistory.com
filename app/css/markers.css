@@ -42,3 +42,50 @@
    aside while the basemap list is open */
 body:has(.leaflet-control-layers-expanded) .marker-card { visibility: hidden; }
 .marker-card .marker-tip-photo { max-width: 100%; }
+
+/* The marker card keeps one width, so its arrow buttons (bottom right) stay
+   in the same place from marker to marker: the mouse can stay on one */
+.plan-info.marker-card { width: min(300px, calc(100vw - var(--gallery-dock, 0px) - 110px)); }
+
+/* The full card's arrow buttons: the next marker round the town line (markers.js).
+   In the bottom-right corner, even when the card scrolls */
+.marker-step {
+    position: sticky;
+    bottom: -8px;                  /* The card's bottom padding */
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+    margin: 6px -26px -8px 0;      /* Out to the card's right and bottom edges */
+    padding: 0 0 8px;
+    background: #fff;
+}
+.marker-step button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid #bbb;
+    border-radius: 4px;
+    background: #fff;
+    color: #333;
+    cursor: pointer;
+}
+.marker-step button:hover { background: #f0f0f0; }
+.marker-step svg { width: 18px; height: 18px; }
+
+/* A glowing stretch's town name, beside the line on that town's side, in
+   the stretch's colour (markers.js); lettering like the year slider's, with a
+   dark halo so yellow reads on any map */
+.town-label-anchor { pointer-events: none; }
+.town-label {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 0 0;
+    white-space: nowrap;
+    font: bold var(--town-label, 16px) sans-serif;   /* Sized with the map (markers.js) */
+    text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 5px #000;
+}
+.marker-step button[style]:hover { filter: brightness(0.93); }

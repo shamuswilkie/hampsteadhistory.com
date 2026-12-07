@@ -57,7 +57,7 @@ export function saveSettings(changes) {
 //   b  basemaps, top first; ":60" is how solid one is (the bottom one is solid);
 //      more than one means Overlay is on. Names as in basemapSlug() below
 //   l  LiDAR: off, or nw/ne with opacity and blend
-//   w  walls, p  plans, m  bounds (markers): the panel's choices
+//   w  walls, p  plans, m  bounds (markers), t  tax parcels: the panel's choices
 //   y  plan years, from-to
 //   s  the plan or marker whose card is open
 //   q  a search (search.js), and qm how its matches show: highlight, ghost or hide
@@ -73,7 +73,7 @@ function readSharedLink() {
     if (presetName === "edit") return null;
     let q;
     try { q = new URLSearchParams(location.search); } catch (err) { return null; }
-    const keys = ["v", "b", "l", "w", "p", "m", "y", "s", "q"];
+    const keys = ["v", "b", "l", "w", "p", "m", "t", "y", "s", "q"];
     if (!keys.some(k => q.has(k))) return null;
     const out = {};
     const lower = k => (q.get(k) || "").toLowerCase();
@@ -99,6 +99,7 @@ function readSharedLink() {
     if (["mono", "color", "off"].includes(lower("w"))) out.walls = lower("w").toUpperCase();
     if (["all", "images", "off"].includes(lower("p"))) out.plans = lower("p").toUpperCase();
     if (["all", "lines", "off"].includes(lower("m"))) out.markers = lower("m").toUpperCase();
+    if (["all", "hampstead", "off"].includes(lower("t"))) out.parcels = lower("t").toUpperCase();
     const y = (q.get("y") || "").split("-").map(Number);
     if (y.length === 2 && y.every(Number.isInteger) && y[0] <= y[1]) out.planYears = y;
     const s = /^(plan|marker)-(\d+)$/.exec(lower("s"));

@@ -153,6 +153,7 @@ export function setPlansData(data) {
 
 registerSearch({
     key: "plans", one: "plan", many: "plans",
+    hint: "Plans: names, owners or numbers",
     fields: [
         { field: "PlanName", label: "Plan name" },
         { field: "Owner", label: "Owner" },

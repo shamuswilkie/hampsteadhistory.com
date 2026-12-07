@@ -179,8 +179,9 @@ body:has(.leaflet-control-layers-expanded) .edit-panel { display: none; }
 /* Until the website folder is chosen, only the folder row (and notes) show */
 .edit-panel.needs-folder > :not(.edit-folder):not(.edit-note) { display: none; }
 
-/* No pointer cursor over plans just for being plans (the editor sets the cursor) */
-.editing .leaflet-plans-pane .leaflet-interactive { cursor: inherit; }
+/* No pointer cursor over plans or boundary markers just for being there (the editor sets the cursor) */
+.editing .leaflet-plans-pane .leaflet-interactive,
+.editing .leaflet-markers-pane .leaflet-interactive { cursor: inherit; }
 
 /* Geoman's points */
 .editing .marker-icon {

@@ -35,6 +35,16 @@ A running list of things to add or fix. Check items off (`- [x]`) when done, or 
 
 ## Basemaps
 
+- [ ] **More old topo quads**: other years and neighbouring quads from GRANIT's scanned USGS maps (each quad has its own set of years, so it would need a quad-then-year chooser).
+
+## Parcels and NH walls
+
+- [x] **Search parcels** by tax ID, address or town.
+- [ ] **Parcel cards with more**: land use code, a link to the town's assessing record, plans that cover the parcel.
+- [ ] **Parcels in shared links**: the open parcel card (the Parcels choice is already in links).
+- [ ] **NH walls in their own colors** (by type and status, as the Stone Wall Mapper shows them), a legend, and on the public map once we decide what to show of each wall (the layer has each volunteer's name and email).
+- [ ] **Snap to NH walls** while drawing our own walls in the editor.
+
 - [ ] **Instant switching back to Esri basemaps**: keep the last Esri basemap running in the background. Costs memory, which matters most on phones.
 
 ## Sandbox and live site

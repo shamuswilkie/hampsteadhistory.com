@@ -19,14 +19,18 @@
 //       shown: props => true,            // Optional: on the map now (e.g. within the year range)
 //       on: () => true,                  // Optional: the layer is turned on (the search shows only while one is)
 //       editorOnly: true,                // Optional: searched on the editor page only
+//       mapOnly: true,                   // Optional: not searched in the editor
+//       hint: "Plan names, owners...",   // Optional: what to type, shown under the empty field
 //       order: 1                         // Optional: where it's listed among the kinds (default 0)
 //   });
 // The layer listens for "searchchange" on the map and restyles its features
 // with searchState(props, key): null (no search), "match" or "other".
+// Only the kinds whose layers are on are searched, suggested and counted.
 //
 // Searching a word matches it anywhere in any of the fields; several words
 // must all match (in any of the fields). Dashes, spaces and brackets don't
-// count when comparing, so D14309 finds D-14309.
+// count when comparing, so D14309 finds D-14309, except in fields marked
+// exact: true (a parcel's tax ID 12-19 shouldn't find 1-219).
 
 import { map } from "./map.js";
 import { presetName } from "./presets.js";
@@ -49,7 +53,13 @@ export function registerSearch(def) {
 }
 
 function activeKinds() {
-    return kinds.filter(k => !k.editorOnly || presetName === "edit").sort((a, b) => (a.order || 0) - (b.order || 0));
+    return kinds.filter(k => (!k.editorOnly || presetName === "edit") && (!k.mapOnly || presetName !== "edit"))
+        .sort((a, b) => (a.order || 0) - (b.order || 0));
+}
+
+// The kinds whose layers are on now
+function onKinds() {
+    return activeKinds().filter(k => !k.on || k.on());
 }
 
 // ---------- Matching ----------
@@ -72,7 +82,9 @@ function searchText(props, def) {
     let t = textCache.get(props);
     if (!t || t.version !== dataVersion) {
         const values = def.fields.flatMap(f => fieldValues(props, f));
-        t = { plain: values.join(" | ").toLowerCase(), tight: compact(values.join("|")), version: dataVersion };
+        // Dashes and spaces ignored only in fields that aren't `exact` (tax IDs: 12-19 isn't 1-219)
+        const loose = def.fields.filter(f => !f.exact).flatMap(f => fieldValues(props, f));
+        t = { plain: values.join(" | ").toLowerCase(), tight: compact(loose.join("|")), version: dataVersion };
         textCache.set(props, t);
     }
     return t;
@@ -139,14 +151,14 @@ let valueIndex = null;   // [{ value, lower, tight, label, count }]
 
 function buildIndex() {
     const byKey = new Map();
-    activeKinds().forEach(function (def) {
+    onKinds().forEach(function (def) {
         def.features().forEach(function (props) {
             def.fields.forEach(function (f) {
                 fieldValues(props, f).forEach(function (value) {
                     const k = f.label + "|" + value.toLowerCase();
                     const entry = byKey.get(k);
                     if (entry) entry.count++;
-                    else byKey.set(k, { value: value, lower: value.toLowerCase(), tight: compact(value), label: f.label, count: 1 });
+                    else byKey.set(k, { value: value, lower: value.toLowerCase(), tight: f.exact ? "" : compact(value), label: f.label, count: 1 });
                 });
             });
         });
@@ -201,7 +213,7 @@ let suggestions = [], picked = -1, typeTimer = null;
 let open = false;
 
 function whatIsSearched() {
-    const names = activeKinds().map(k => k.many);
+    const names = (root ? onKinds() : activeKinds()).map(k => k.many);
     return names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0] || "";
 }
 
@@ -234,9 +246,7 @@ function build() {
     countEl = root.querySelector(".search-count");
     hintEl = root.querySelector(".search-hint");
     modeButtons = [...root.querySelectorAll("[data-mode]")];
-    hintEl.textContent = presetName === "edit"
-        ? "Plans: names, owners, numbers. Walls: plan numbers, status"
-        : "Plan names, owners or plan numbers (part of one is enough)";
+    hintEl.textContent = "";   // checkWhatIsSearched
 
     L.DomEvent.disableClickPropagation(root);
     L.DomEvent.disableScrollPropagation(root);
@@ -357,7 +367,7 @@ function closeSearch() {
 function countText() {
     if (!words.length) return "";
     const parts = [], outside = [];
-    activeKinds().forEach(function (def) {
+    onKinds().forEach(function (def) {
         let n = 0, hidden = 0;
         def.features().forEach(function (props) {
             if (!matches(props, def)) return;
@@ -372,13 +382,30 @@ function countText() {
 // Something searchable is on the map (e.g. Plans isn't Off): otherwise the
 // search is out of sight (a search that's on stays on, and shows again with it)
 function anythingOn() {
-    return activeKinds().some(k => !k.on || k.on());
+    return onKinds().length > 0;
+}
+
+// What's searched changed (a layer turned on or off): new suggestions,
+// placeholder and hint
+let onSignature = "";
+function checkWhatIsSearched() {
+    const signature = onKinds().map(k => k.key).join(",");
+    if (signature === onSignature) return;
+    onSignature = signature;
+    valueIndex = null;
+    const what = whatIsSearched();
+    input.placeholder = "Search " + what;
+    input.setAttribute("aria-label", "Search " + what);
+    button.setAttribute("aria-label", "Search " + what);
+    button.title = "Search " + what;
+    hintEl.textContent = onKinds().filter(k => k.hint).map(k => k.hint).join(". ");
 }
 
 // The button, or the bubble with its buttons
 function show() {
     if (!root) return;
     root.hidden = !anythingOn();
+    checkWhatIsSearched();
     const on = open || words.length > 0;
     root.classList.toggle("open", on);
     if (on && input.value.trim() !== query && document.activeElement !== input) input.value = query;
@@ -422,7 +449,7 @@ export function setupSearch() {
     if (!activeKinds().length) return;
     build();
     smallScreen.addEventListener("change", place);
-    map.on("planschange wallschange", show);   // Turned on or off, or fewer or more showing
+    map.on("planschange wallschange markerschange parcelschange", show);   // Turned on or off, or fewer or more showing
     // A shared link's search (settings.js)
     if (sharedSearch) {
         input.value = sharedSearch.q;

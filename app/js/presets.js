@@ -11,6 +11,7 @@
 //   plans:   "ALL", "IMAGES" (only plans with images) or "OFF"
 //   markers: "ALL" (town line and boundary markers; the "Markers" button),
 //            "LINES" (town line only) or "OFF"
+//   parcels: today's tax parcels: "ALL" (every town's, zoomed in), "HAMPSTEAD" or "OFF"
 //
 // Later, presets can also say which controls a page shows (e.g. a trails page
 // without the LiDAR buttons).
@@ -18,22 +19,22 @@
 export const PRESETS = {
     // The full map: every feature (the site's main page for now)
     full: {
-        defaults: { basemap: "ArcGIS Imagery (2022-2024)", lidar: "OFF", blend: "normal", opacity: 80, walls: "OFF", plans: "OFF", markers: "ALL" }
+        defaults: { basemap: "ArcGIS Imagery (2022-2024)", lidar: "OFF", blend: "normal", opacity: 80, walls: "OFF", plans: "OFF", markers: "ALL", parcels: "OFF" }
     },
 
     // /lidar/: set up for looking at the LiDAR hillshade
     lidar: {
-        defaults: { basemap: "ArcGIS Navigation", lidar: "NW", blend: "normal", opacity: 80, walls: "OFF", plans: "OFF", markers: "LINES" }
+        defaults: { basemap: "ArcGIS Navigation", lidar: "NW", blend: "normal", opacity: 80, walls: "OFF", plans: "OFF", markers: "LINES", parcels: "OFF" }
     },
 
     // /plans/: set up for looking at the survey plans
     plans: {
-        defaults: { basemap: "ArcGIS Imagery (2022-2024)", lidar: "OFF", blend: "normal", opacity: 80, walls: "OFF", plans: "ALL", markers: "LINES" }
+        defaults: { basemap: "ArcGIS Imagery (2022-2024)", lidar: "OFF", blend: "normal", opacity: 80, walls: "OFF", plans: "ALL", markers: "LINES", parcels: "OFF" }
     },
 
     // /edit/: the editor for walls, plans and boundary markers (not linked from the site)
     edit: {
-        defaults: { basemap: "ArcGIS Imagery (2022-2024)", lidar: "OFF", blend: "normal", opacity: 80, walls: "COLOR", plans: "ALL", markers: "ALL" }
+        defaults: { basemap: "ArcGIS Imagery (2022-2024)", lidar: "OFF", blend: "normal", opacity: 80, walls: "COLOR", plans: "ALL", markers: "ALL", parcels: "OFF" }
     }
 };
 

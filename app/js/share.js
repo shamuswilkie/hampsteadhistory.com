@@ -34,6 +34,8 @@ export function shareLink() {
     parts.push("p=" + (s.plans || d.plans || "OFF").toLowerCase());
     const markers = (s.markers || d.markers || "ALL").toUpperCase();
     parts.push("m=" + (markers === "ON" ? "all" : markers.toLowerCase()));
+    const parcels = (s.parcels || d.parcels || "OFF").toLowerCase();
+    if (parcels !== "off") parts.push("t=" + parcels);
     if (Array.isArray(s.planYears) && s.planYears.length === 2) parts.push("y=" + s.planYears.join("-"));
     const plan = chosenPlanId(), marker = chosenMarkerId();
     if (plan !== null) parts.push("s=plan-" + plan);
@@ -86,6 +88,10 @@ const ShareControl = L.Control.extend({
     },
 
     open: function () {
+        // Over the button, as wide as fits on the screen; above the phone gear too
+        const left = this.getContainer().getBoundingClientRect().left;
+        this._box.style.width = Math.max(200, Math.min(340, innerWidth - left - 10)) + "px";
+        document.body.classList.add("share-open");
         const input = this._box.querySelector(".share-url");
         input.value = shareLink();
         this._box.querySelector(".share-note").textContent = "";
@@ -97,6 +103,7 @@ const ShareControl = L.Control.extend({
 
     close: function () {
         this._box.hidden = true;
+        document.body.classList.remove("share-open");
     },
 
     copy: async function () {
@@ -130,4 +137,25 @@ if (presetName !== "edit") {
     restartTimer = autoClose([bar], () => control.close(), () => !control._box.hidden);
     // The view changed: the box's link is out of date, so it closes
     map.on("movestart baselayerchange", () => { if (!control._box.hidden) control.close(); });
+
+    // The button sits to the right of the basemap button (share.css), not under
+    // it, where it was easy to hit by mistake. The LiDAR slider beside the
+    // panel starts after it (panel.css uses --top-left-right).
+    // Same size as the basemap button, and level with it.
+    const placeBeside = function () {
+        const basemaps = document.querySelector(".basemap-control");
+        if (!basemaps || basemaps.classList.contains("leaflet-control-layers-expanded")) return;   // Measured closed
+        const corner = bar.parentElement.getBoundingClientRect();
+        const t = basemaps.getBoundingClientRect();
+        if (!t.width) return;
+        bar.style.left = Math.round(t.right - corner.left + 10) + "px";
+        bar.style.top = Math.round(t.top - corner.top) + "px";
+        bar.style.width = Math.round(t.width) + "px";
+        bar.style.height = Math.round(t.height) + "px";
+        document.documentElement.style.setProperty("--top-left-right", Math.round(t.right + 10 + t.width) + "px");
+    };
+    placeBeside();
+    window.addEventListener("resize", placeBeside);
+    document.querySelector(".basemap-control").addEventListener("mouseleave", () => requestAnimationFrame(placeBeside));
+    new ResizeObserver(() => requestAnimationFrame(placeBeside)).observe(document.querySelector(".basemap-control"));
 }

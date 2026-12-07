@@ -1,4 +1,5 @@
-// The map's control panel: LiDAR opacity slider, LiDAR / Blend / Walls / Plans buttons,
+// The map's control panel: LiDAR opacity slider, LiDAR / Blend / Bounds / Walls /
+// NH Walls (editor) / Plans / Parcels buttons,
 // the walls legend, the gear button that shows them on phones, and moving the
 // map buttons out of the panel's way.
 // The panel lives in index.html (#controls-stack), outside the map, so it's set
@@ -10,6 +11,8 @@ import { map } from "./map.js";
 import { startWalls, setWalls, legendEntries } from "./walls.js";
 import { startPlans, setPlans } from "./plans.js";
 import { startMarkers, setMarkers } from "./markers.js";
+import { startParcels, setParcels } from "./parcels.js";
+import { startNhWalls, setNhWalls, nhWallsAvailable } from "./nhwalls.js";
 import { autoClose } from "./utils.js";
 
 const slider = document.getElementById("slider");
@@ -113,6 +116,16 @@ function choosePlans(val) {
     markActive("plans", val);
 }
 
+function chooseParcels(val) {
+    setParcels(val);
+    markActive("parcels", val);
+}
+
+function chooseNhWalls(val) {
+    setNhWalls(val);
+    markActive("nhwalls", val);
+}
+
 function chooseMarkers(val) {
     setMarkers(val);
     markActive("markers", val === "ON" ? "ALL" : val);
@@ -145,10 +158,21 @@ function setupToolsPanel() {
             <button type="button" data-val="COLOR">Color</button>
             <button type="button" data-val="OFF">Off</button>
         </div>
+        ${nhWallsAvailable ? `<div class="control-row" data-group="nhwalls">
+            <span class="control-label">NH Walls:</span>
+            <button type="button" data-val="ON" title="Walls from the NH Stone Wall Mapper (NH GRANIT), anywhere in the state, once zoomed in">On</button>
+            <button type="button" data-val="OFF">Off</button>
+        </div>` : ""}
         <div class="control-row" data-group="plans">
             <span class="control-label">Plans:</span>
             <button type="button" data-val="ALL">All</button>
             <button type="button" data-val="IMAGES" title="Only plans that have scanned images">w/PNGs</button>
+            <button type="button" data-val="OFF">Off</button>
+        </div>
+        <div class="control-row" data-group="parcels">
+            <span class="control-label">Parcels:</span>
+            <button type="button" data-val="ALL" title="Today's tax parcels: Hampstead's, and every town's once you zoom in">All</button>
+            <button type="button" data-val="HAMPSTEAD" title="Today's tax parcels in Hampstead">Hampstead</button>
             <button type="button" data-val="OFF">Off</button>
         </div>
         <div class="wall-legend" id="wall-legend">
@@ -173,6 +197,8 @@ function setupToolsPanel() {
         if (group === "walls") chooseWalls(val);
         if (group === "plans") choosePlans(val);
         if (group === "markers") chooseMarkers(val);
+        if (group === "parcels") chooseParcels(val);
+        if (group === "nhwalls") chooseNhWalls(val);
     });
 }
 
@@ -246,4 +272,6 @@ export function setupPanel() {
     chooseWalls(startWalls);
     choosePlans(startPlans);
     chooseMarkers(startMarkers);
+    chooseParcels(startParcels);
+    if (nhWallsAvailable) chooseNhWalls(startNhWalls);
 }

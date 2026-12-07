@@ -1,4 +1,5 @@
-/* Share button and its box (top left, under the basemap button); see js/share.js */
+/* Share button and its box (top left, to the right of the basemap button,
+   placed there by js/share.js); see js/share.js */
 
 .share-button {
     display: flex !important;
@@ -8,15 +9,22 @@
 }
 .share-button svg { width: 18px; height: 18px; }
 
-/* Same size as the basemap button above it (Leaflet's: 36px, 44px on touch screens) */
-.leaflet-bar.share-control a.share-button { width: 36px; height: 36px; }
-.leaflet-touch .leaflet-bar.share-control a.share-button { width: 44px; height: 44px; }
-.leaflet-control.share-control { position: relative; }
+/* Beside the basemap button, its size and level with it (js/share.js sizes and places it) */
+.leaflet-control.share-control { position: absolute; margin: 0; left: 56px; top: 10px; box-sizing: border-box; }
+.leaflet-bar.share-control a.share-button {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    border-bottom: none;
+    border-radius: inherit;
+}
 
+/* Opens over the button (and above the phone gear) */
+body.share-open .leaflet-top.leaflet-left { z-index: 1004; }
 .share-box {
     position: absolute;
-    top: 0;
-    left: calc(100% + 8px);
+    top: -2px;
+    left: -2px;
     width: min(340px, calc(100vw - 80px));
     box-sizing: border-box;
     padding: 10px;
@@ -58,5 +66,10 @@
     .share-buttons button { font-size: 15px; padding: 8px 14px; }
 }
 
-/* Hidden while the basemap list is open (the list would push it down the screen) */
+/* Hidden while the basemap list is open (the list covers it) */
 body:has(.leaflet-control-layers-expanded) .share-control { visibility: hidden; }
+
+/* Phones: hidden while the settings panel is open (the panel covers its place) */
+@media (max-width: 600px) {
+    body.settings-open .share-control { visibility: hidden; }
+}

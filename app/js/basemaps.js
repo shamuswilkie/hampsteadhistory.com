@@ -10,7 +10,40 @@ import { autoClose } from "./utils.js";
 
 const apiKey = "AAPK2c931d6d2e7446b0b0e94be61e215b65pUaSLONFZnSdiBijCSI6pJck6ve_7CGCdQcO0-tE58DZlFz1tuy5E9bd1ccm0lIB";
 
+// Esri's vector basemaps are drawn with WebGL. A browser can have WebGL
+// switched off (Chrome does that by itself after its graphics crash), so
+// then each one is swapped for Esri's plain image-tile version of the same map.
+const WEBGL = (function () {
+    try {
+        const canvas = document.createElement("canvas");
+        return !!(window.WebGLRenderingContext && (canvas.getContext("webgl2") || canvas.getContext("webgl")));
+    } catch (err) {
+        return false;
+    }
+})();
+
+const ESRI_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+const RASTER_STAND_INS = {    // Vector style: [tile service, most detailed zoom]
+    "arcgis/navigation":       ["World_Street_Map", 19],
+    "osm/streets":             [null, 19],   // OpenStreetMap's own tiles
+    "arcgis/light-gray":       ["Canvas/World_Light_Gray_Base", 16],
+    "arcgis/dark-gray":        ["Canvas/World_Dark_Gray_Base", 16],
+    "arcgis/imagery":          ["World_Imagery", 19],
+    "arcgis/topographic":      ["World_Topo_Map", 19],
+    "arcgis/terrain":          ["World_Terrain_Base", 13],
+    "arcgis/hillshade/light":  ["Elevation/World_Hillshade", 16],
+    "arcgis/hillshade/dark":   ["Elevation/World_Hillshade_Dark", 16]
+};
+
 function getV2Basemap(style) {
+    if (!WEBGL) {
+        const [service, nativeZoom] = RASTER_STAND_INS[style] || ["World_Street_Map", 19];
+        const url = service ? ESRI_TILES + service + "/MapServer/tile/{z}/{y}/{x}" : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+        return L.tileLayer(url, {
+            maxNativeZoom: nativeZoom, maxZoom: 22,
+            attribution: service ? "Esri" : "&copy; OpenStreetMap contributors"
+        });
+    }
     return L.esri.Vector.vectorBasemapLayer(style, {
         apikey: apiKey,
         version: 2
@@ -39,7 +72,7 @@ const NHImageTiles = L.TileLayer.extend({
         const bottomRight = crs.project(se);
         const size = this.getTileSize();
 
-        return this._url + "/exportImage" +
+        return this._url + "/" + this.options.exportPath +
             "?bbox=" + [topLeft.x, bottomRight.y, bottomRight.x, topLeft.y].join(",") +
             "&bboxSR=3857&imageSR=3857" +
             "&size=" + size.x + "," + size.y +
@@ -54,6 +87,7 @@ const NHImageTiles = L.TileLayer.extend({
 export function nhImageLayer(service, attribution, options) {
     return new NHImageTiles(nhBase + "/" + service + "/ImageServer", Object.assign({
         attribution: attribution,
+        exportPath: "exportImage",
         format: "jpgpng",
         bounds: NH_BOUNDS,
         tileSize: 512,     // Larger tiles: about a quarter as many requests as 256px tiles
@@ -65,6 +99,25 @@ export function nhImageLayer(service, attribution, options) {
     }, options));
 }
 
+// Old USGS topographic maps (GRANIT's scanned quads), one year at a time: the
+// "Hampstead-Haverhill" 15-minute quad, which covers the whole town. Drawn by
+// the server like the aerials, from its map service (one sublayer per year).
+const QUAD_57_BOUNDS = L.latLngBounds([42.73, -71.27], [43.02, -70.98]);
+
+function hampsteadTopo(sublayer) {
+    return new NHImageTiles("https://nhgeodata.unh.edu/nhgeodata/rest/services/EDP/NHHistoricDRGs/MapServer", {
+        attribution: "NH GRANIT / USGS",
+        exportPath: "export",
+        format: "png",
+        extraParams: "&transparent=true&layers=show:" + sublayer,
+        bounds: QUAD_57_BOUNDS,
+        tileSize: 512,
+        maxZoom: 20,
+        updateWhenZooming: false,
+        keepBuffer: 3
+    });
+}
+
 const DEFAULT_BASEMAP = preset.defaults.basemap; // This page's starting basemap (presets.js)
 
 // These names must match the labels in basemapLayers below exactly.
@@ -74,6 +127,7 @@ const darkBasemaps = new Set([
     "USGS Imagery (2017-2021)",
     "NH Aerial (2021/2022:6in)",
     "NH Aerial (2018:60cm)",
+    "NH Aerial (2015:1ft)",
     "NH Aerial (2012:1m)",
     "NH Aerial (2010–2011:1ft)",
     "NH Aerial (1974)",
@@ -107,6 +161,7 @@ const basemapLayers = {
     ),
     "NH Aerial (2021/2022:6in)": nhImageLayer("NH_2021_2022_6in_RGB", "NH GRANIT / USGS"),
     "NH Aerial (2018:60cm)":     nhImageLayer("NH_NAIP_2018_RGB", "NH GRANIT / USDA"),
+    "NH Aerial (2015:1ft)":      nhImageLayer("NH_2015_1ft_RGB", "NH GRANIT"),
     // This service doesn't mark its "no data" areas, so they'd come back black;
     // treat pixels that are black in every band as "no data" (see-through)
     "NH Aerial (2012:1m)":       nhImageLayer("NH_NAIP_2012", "NH GRANIT / USDA",
@@ -114,14 +169,19 @@ const basemapLayers = {
     "NH Aerial (2010–2011:1ft)": nhImageLayer("NH_2010_2011_1ft_RGB", "NH GRANIT / UNH"),
     "NH Aerial (1974)":          nhImageLayer("Regional1974Pan", "NH GRANIT / UNH"),
     "NH Aerial (1962)":          nhImageLayer("Regional1962Pan", "NH GRANIT / UNH"),
-    // --- Topo/Terrain ---
+    // --- Topo ---
     "USA Scanned Topo": L.esri.tiledMapLayer({
         url: "https://server.arcgisonline.com/ArcGIS/rest/services/USA_Topo_Maps/MapServer",
         maxNativeZoom: 15,
         maxZoom: 18,
         attribution: "Esri, National Geographic, USGS"
     }),
-    "ArcGIS Topo": getV2Basemap("arcgis/topographic"),
+    "Hampstead Topo (1956)": hampsteadTopo(249),
+    "Hampstead Topo (1947)": hampsteadTopo(250),
+    "Hampstead Topo (1935)": hampsteadTopo(251),
+    "Hampstead Topo (1893)": hampsteadTopo(252),
+    // --- Terrain ---
+    "ArcGIS Topographic": getV2Basemap("arcgis/topographic"),
     "ArcGIS Terrain": getV2Basemap("arcgis/terrain"),
     "ArcGIS Hillshade (light)": getV2Basemap("arcgis/hillshade/light"),
     "ArcGIS Hillshade (dark)": getV2Basemap("arcgis/hillshade/dark"),
@@ -133,8 +193,13 @@ const basemapLayers = {
 const basemapGroupStarts = {
     "ArcGIS Navigation": "Basic",
     "ArcGIS Imagery (2022-2024)": "Satellite/Aerial",
-    "USA Scanned Topo": "Topo/Terrain"
+    "USA Scanned Topo": "Topo",
+    "ArcGIS Topographic": "Terrain"
 };
+
+// Basemaps that have been renamed: old saved settings and shared links still find them
+const RENAMED = { "ArcGIS Topo": "ArcGIS Topographic" };
+const newName = name => RENAMED[name] || name;
 
 // ---------- Which basemaps show ----------
 // One basemap, or (with Overlay ticked) several stacked: `stack` lists them
@@ -144,16 +209,18 @@ const basemapGroupStarts = {
 const DEFAULT_OVERLAY_OPACITY = 60;
 const known = name => Object.prototype.hasOwnProperty.call(basemapLayers, name);
 
-let currentBasemapName = known(saved.basemap) ? saved.basemap : DEFAULT_BASEMAP;
+let currentBasemapName = known(newName(saved.basemap)) ? newName(saved.basemap) : DEFAULT_BASEMAP;
 let overlay = saved.basemapOverlay === true;
-let stack = (Array.isArray(saved.basemapStack) ? saved.basemapStack : []).filter(known);
+let stack = (Array.isArray(saved.basemapStack) ? saved.basemapStack : []).map(newName).filter(known);
 if (!stack.length) stack = [currentBasemapName];
-let opacity = Object.assign({}, saved.basemapOpacity || {});
+let opacity = {};
+Object.entries(saved.basemapOpacity || {}).forEach(([name, value]) => { opacity[newName(name)] = value; });
 
 // A shared link's basemaps (settings.js): one, or several stacked (Overlay)
 if (saved.sharedBasemaps) {
     const bySlug = {};
     Object.keys(basemapLayers).forEach(name => { bySlug[basemapSlug(name)] = name; });
+    Object.keys(RENAMED).forEach(old => { bySlug[basemapSlug(old)] = RENAMED[old]; });
     const list = saved.sharedBasemaps.filter(b => bySlug[b.slug]);
     if (list.length) {
         stack = list.map(b => bySlug[b.slug]);
@@ -213,7 +280,14 @@ function apply() {
     });
     list.slice().reverse().forEach(function (name, fromBottom) {
         const layer = basemapLayers[name];
-        if (!map.hasLayer(layer)) layer.addTo(map);
+        if (!map.hasLayer(layer)) {
+            try {
+                layer.addTo(map);
+            } catch (err) {
+                console.error("Basemap " + name + " couldn't be shown", err);
+                return;
+            }
+        }
         const look = () => setLayerLook(layer, opacityOf(name, list.length - 1 - fromBottom, list), fromBottom + 1);
         look();
         setTimeout(look, 0);   // MapLibre's canvas may only be there once it's added
@@ -427,6 +501,22 @@ const restartLayersTimer = autoClose(
     function () { return layersBox.classList.contains("leaflet-control-layers-expanded"); }
 );
 new MutationObserver(restartLayersTimer).observe(layersBox, { attributes: true, attributeFilter: ["class"] });
+
+// The other buttons along the top (share, search, the phone gear) match the
+// basemap button's size and line up with it: its size, top and right edge go
+// in --top-button-size, --top-button-top and --basemap-right
+function measureBasemapButton() {
+    if (layersBox.classList.contains("leaflet-control-layers-expanded")) return;   // Measured closed
+    const r = layersBox.getBoundingClientRect();
+    if (!r.width) return;
+    const root = document.documentElement.style;
+    root.setProperty("--top-button-size", Math.round(r.height) + "px");
+    root.setProperty("--top-button-top", Math.round(r.top) + "px");
+    root.setProperty("--basemap-right", Math.round(r.right) + "px");
+}
+measureBasemapButton();
+window.addEventListener("resize", measureBasemapButton);
+new ResizeObserver(() => requestAnimationFrame(measureBasemapButton)).observe(layersBox);
 
 // The open list is sized to fit the screen, so size it again when the screen
 // changes (e.g. the phone is turned) while it's open

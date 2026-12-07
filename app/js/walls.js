@@ -161,6 +161,7 @@ export function setWallsData(data) {
 // Search (search.js): walls are searched in the editor only
 registerSearch({
     key: "walls", one: "wall", many: "walls", editorOnly: true, order: 1,
+    hint: "Walls: plan numbers, status",
     fields: [
         { field: "Plan", label: "Wall plan number", list: true },
         { field: "STATUS", label: "Wall status" }

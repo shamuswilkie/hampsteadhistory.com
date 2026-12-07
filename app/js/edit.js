@@ -11,7 +11,8 @@
 //     Drag its points to move them; drag a + between two points to add one;
 //     click a point (it turns red) and press Delete, or right-click it, to
 //     delete it. The + just past each end of a wall adds points to that end.
-//     Points snap to points and edges of the walls and plans on show; while
+//     Points snap to points and edges of the walls and plans on show, and to
+//     the corners of today's tax parcels (parcels.js) when they're on; while
 //     dragging or drawing, the points of the wall or plan nearby show faintly.
 //   - Undo steps back through the changes to the one being edited; Revert
 //     undoes all of its unsaved changes.
@@ -36,6 +37,8 @@ import { map } from "./map.js";
 import { setWallsData, wallsShown } from "./walls.js";
 import { setPlansData, shownPlanIds, overridePlanChoice, setPlanHover } from "./plans.js";
 import { highlight, HIGHLIGHT } from "./highlight.js";
+import { nhWallAt, nhWallCardHtml } from "./nhwalls.js";
+import { parcelCornersIn } from "./parcels.js";
 import { setMarkersData, markersShown, overrideMarkerChoice, setMarkerTooltips, townLine, photosOf, photoUrls } from "./markers.js";
 
 // ---------- Rules ----------
@@ -309,7 +312,7 @@ function defaultHint() {
     if (selected && LAYERS[selected.key].shape === "Point") return "Drag the marker to move it (it snaps to nearby walls, plans and markers). Typing its GPS position moves it there.";
     return selected
         ? "Drag a point to move it; drag a + to add one; click a point and press Delete (or right-click it) to delete it." +
-          (LAYERS[selected.key].shape === "Line" ? " The + past each end adds points to that end." : "") + " Points snap to nearby walls and plans."
+          (LAYERS[selected.key].shape === "Line" ? " The + past each end adds points to that end." : "") + " Points snap to nearby walls and plans (and parcel corners, with Parcels on)."
         : `Click a ${cfg.one} to edit it, or + (beside ${cfg.label}) to draw a new one.`;
 }
 
@@ -861,12 +864,23 @@ function placeHoverCard(latlng) {
 }
 
 function showHover(latlng) {
-    if (drawing || dragging || !data[active] || !isLayerShown(active)) return clearHover();
-    const id = featureAt(active, latlng, { exclude: selected && selected.key === active ? selected.id : null });
+    if (drawing || dragging) return clearHover();
+    const editable = data[active] && isLayerShown(active);
+    let id = editable ? featureAt(active, latlng, { exclude: selected && selected.key === active ? selected.id : null }) : null;
+    // Nothing of ours here: an NH Stone Wall Mapper wall, if they're on (nhwalls.js)
+    const nhWall = id === null ? nhWallAt(latlng) : null;
+    if (nhWall) id = "nh:" + nhWall.feature.properties.OBJECTID;
     if (id === hoverId) { if (id !== null) placeHoverCard(latlng); return; }
     clearHover();
     if (id === null) return;
     hoverId = id;
+    if (nhWall) {
+        hoverCard.innerHTML = nhWallCardHtml(nhWall);
+        hoverCard.classList.add("visible");
+        placeHoverCard(latlng);
+        L.geoJSON(nhWall.feature, { style: HOVER.Line, pane: "hover", interactive: false, pmIgnore: true, snapIgnore: true }).addTo(hoverLayer);
+        return;
+    }
     hoverCard.innerHTML = hoverCardHtml(active, data[active].byId.get(id));
     hoverCard.classList.add("visible");
     placeHoverCard(latlng);
@@ -911,10 +925,19 @@ function showGhosts(latlng) {
         const id = featureAt(key, latlng, { near: 30, edgesOnly: true, exclude: exclude });
         if (id !== null) found.push([key, id]);
     });
-    const ids = found.map(f => f.join(":")).join(",");
+    // Parcel corners within 30 pixels
+    const p = map.latLngToContainerPoint(latlng);
+    const corners = parcelCornersIn(L.latLngBounds(map.containerPointToLatLng(p.subtract([30, 30])), map.containerPointToLatLng(p.add([30, 30]))), 200);
+    const ids = found.map(f => f.join(":")).join(",") + "|" + corners.length + (corners.length ? corners[0].join() : "");
     if (ids === ghostIds) return;
     clearGhosts();
     ghostIds = ids;
+    corners.forEach(function (c) {
+        L.circleMarker(c, {
+            pane: "hover", radius: 4, weight: 1.5, color: "#ffffff", opacity: 0.8,
+            fillColor: "#B8860B", fillOpacity: 0.5, interactive: false, pmIgnore: true, snapIgnore: true
+        }).addTo(ghostLayer);
+    });
     found.forEach(function ([key, id]) {
         eachPoint(data[key].byId.get(id).geometry, function (c) {
             L.circleMarker([c[1], c[0]], {
@@ -1408,10 +1431,13 @@ function updateSnapTargets() {
             });
         });
     });
+    // Today's tax parcels, if on (parcels.js): their corners only, not their edges
+    parcelCornersIn(view, 8000).forEach(c => snapTargets.addLayer(L.circleMarker(c, options)));
 }
 
 map.on("moveend", scheduleSnapTargets);
 map.on("wallschange planschange markerschange", function () { scheduleSnapTargets(); if (!drawing) setHint(defaultHint()); });
+map.on("parcelschange", scheduleSnapTargets);
 
 // ---------- Saving ----------
 

@@ -163,8 +163,13 @@ let lastRedraw = 0, redrawZoom = null;
 // whole screen every REDRAW_MS. (Leaflet's own redraw at the end of a zoom.)
 function redrawOverlays() {
     Object.values(map._layers).forEach(function (layer) {
-        if (layer instanceof L.Renderer) { layer._onZoomEnd(); layer._update(); }
+        if (!(layer instanceof L.Renderer)) return;
+        const pane = layer.options.pane && map.getPane(layer.options.pane);
+        if (pane && pane.style.display === "none") return;   // Hidden while zooming (nhwalls.js)
+        layer._onZoomEnd();
+        layer._update();
     });
+    map.fire("overlaysredraw");   // For layers drawn their own way (parcels.js)
 }
 
 map.getContainer().addEventListener("wheel", function (e) {

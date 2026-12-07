@@ -23,8 +23,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: var(--top-button-size, 36px);    /* Same as the basemap button (basemaps.js) */
+    height: var(--top-button-size, 36px);
     padding: 0;
     border: none;
     border-radius: 4px;
@@ -55,7 +55,7 @@
     align-items: center;
     justify-content: center;
     width: 36px;
-    height: 36px;
+    height: var(--top-button-size, 36px);
     padding: 0;
     border: none;
     border-left: 1px solid #ccc;
@@ -72,7 +72,7 @@
 .search-bubble {
     align-items: center;
     width: 240px;
-    height: 36px;
+    height: var(--top-button-size, 36px);
     box-sizing: border-box;
     padding: 0 4px 0 10px;
     border-radius: 4px;            /* Like the buttons and panels */
@@ -167,16 +167,17 @@
 .search-control.beside-gear {
     position: fixed;
     top: 10px;
-    right: calc(10px + 44px + 8px + var(--gallery-dock, 0px));
+    right: calc(10px + var(--top-button-size, 44px) + 8px + var(--gallery-dock, 0px));
     z-index: 1003;
 }
-/* Open: from the share/basemap buttons' edge to the gear */
-.search-control.beside-gear.open { left: 66px; }
+/* Open: from the basemap button's edge to the gear (the share button hides meanwhile) */
+.search-control.beside-gear.open { left: calc(var(--basemap-right, 56px) + 10px); }
+body:has(.search-control.beside-gear.open) .share-control { visibility: hidden; }
 .beside-gear .search-row { justify-content: flex-end; }
-.beside-gear .search-toggle { width: 44px; height: 44px; }
+.beside-gear .search-toggle { width: var(--top-button-size, 44px); height: var(--top-button-size, 44px); }
 .beside-gear .search-toggle svg { width: 26px; height: 26px; }
-.beside-gear .search-modes button { width: 34px; height: 44px; }
-.beside-gear .search-bubble { flex: 1 1 auto; width: auto; min-width: 0; height: 44px; }
+.beside-gear .search-modes button { width: 34px; height: var(--top-button-size, 44px); }
+.beside-gear .search-bubble { flex: 1 1 auto; width: auto; min-width: 0; height: var(--top-button-size, 44px); }
 .beside-gear .search-clear { width: 34px; height: 34px; font-size: 24px; }
 .beside-gear .search-below { left: 0; right: 0; width: auto; }
 /* The open settings panel takes the corner */
