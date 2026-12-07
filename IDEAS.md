@@ -40,7 +40,10 @@ A running list of things to add or fix. Check items off (`- [x]`) when done, or 
 ## Parcels and NH walls
 
 - [x] **Search parcels** by tax ID, address or town.
-- [ ] **Parcel cards with more**: land use code, a link to the town's assessing record, plans that cover the parcel.
+- [ ] **Parcel cards with more**: land use code, plans that cover the parcel. (Hampstead's card 1 tax card link is done.)
+- [ ] **All of a parcel's tax cards** (some lots have many; the count can't be read from CAI's server from our site, so it would need a list made ahead).
+- [ ] **Owner names** for Hampstead parcels from an assessor's export, joined by map-lot.
+- [ ] **Open the parcel in AxisGIS**: AxisGIS takes CamaIdName / CamaIdValue in its address, but only from sites the town has approved with CAI (ask to add hampsteadhistory.com).
 - [ ] **Parcels in shared links**: the open parcel card (the Parcels choice is already in links).
 - [ ] **NH walls in their own colors** (by type and status, as the Stone Wall Mapper shows them), a legend, and on the public map once we decide what to show of each wall (the layer has each volunteer's name and email).
 - [ ] **Snap to NH walls** while drawing our own walls in the editor.
