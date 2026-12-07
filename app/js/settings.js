@@ -92,7 +92,7 @@ function readSharedLink() {
     }
     if (q.has("l")) {
         const [which, pct, blend] = lower("l").split(",");
-        if (["nw", "ne", "off"].includes(which)) out.lidar = which.toUpperCase();
+        if (["nw", "ne", "multi", "off"].includes(which)) out.lidar = which.toUpperCase();
         if (pct !== undefined && Number.isFinite(Number(pct))) out.opacity = Math.max(0, Math.min(100, Number(pct)));
         if (["normal", "multiply", "soft-light"].includes(blend)) out.blend = blend;
     }

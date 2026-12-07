@@ -113,3 +113,15 @@
     .basemap-grip { width: 28px; font-size: 22px; line-height: 28px; }
     .basemap-opacity input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; }
 }
+
+/* Basemaps still being tried out */
+.basemap-new span { color: #d32f2f; }
+
+/* The clearest basemaps (basemaps.js BEST_BASEMAPS): a yellow star outlined in black */
+.basemap-row .basemap-star {   /* Also in red (trial) rows */
+    color: #FFD400;
+    -webkit-text-stroke: 0.8px #000;
+    paint-order: stroke fill;
+    font-size: 13px;
+    margin-left: 1px;
+}

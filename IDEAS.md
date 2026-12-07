@@ -35,6 +35,9 @@ A running list of things to add or fix. Check items off (`- [x]`) when done, or 
 
 ## Basemaps
 
+- [ ] **Decide which of the trial basemaps to keep** (listed in red): more NH aerials (NAIP 2003–2023, 2005, 1992–98 DOQs), USGS quads 1955/1968/1979–85 (Esri), the Chace 1857 county map (Harvard), and more LiDAR views (multi-direction, slope, surface, above-ground, 2011 seacoast). Then take off the red.
+- [ ] **Hurd 1892 atlas** (Hampstead page, David Rumsey): Rumsey's Georeferencer gives tile links only after signing in to a (free) account; with that link it could be added like the others.
+- [ ] **Chace 1857, other sheets**: only sheet 3 of 4 (southwest, covers Hampstead) is used; sheets 1, 2 and 4 cover the rest of Rockingham County.
 - [ ] **More old topo quads**: other years and neighbouring quads from GRANIT's scanned USGS maps (each quad has its own set of years, so it would need a quad-then-year chooser).
 
 ## Parcels and NH walls

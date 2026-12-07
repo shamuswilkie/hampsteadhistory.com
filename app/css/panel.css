@@ -77,6 +77,16 @@
    so Off lines up under the other rows' Off */
 .lidar-toggle .control-row > button:first-of-type:nth-last-of-type(2) { grid-column: span 2; }
 
+/* LiDAR's NW / NE / Multi share the first two columns, so Off lines up
+   under the other rows' Off */
+.lidar-toggle .lidar-directions {
+    grid-column: span 2;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.35fr;   /* "Multi" is the longest */
+    gap: 4px;
+}
+.lidar-toggle .lidar-directions button { padding-left: 0; padding-right: 0; min-width: 0; }
+
 /* The editor's "NH Walls:" row needs a wider label column */
 .lidar-toggle:has([data-group="nhwalls"]) .control-row {
     grid-template-columns: 60px repeat(3, 1fr);

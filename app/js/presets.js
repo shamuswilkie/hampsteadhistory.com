@@ -19,7 +19,7 @@
 export const PRESETS = {
     // The full map: every feature (the site's main page for now)
     full: {
-        defaults: { basemap: "ArcGIS Imagery (2022-2024)", lidar: "OFF", blend: "normal", opacity: 80, walls: "OFF", plans: "OFF", markers: "ALL", parcels: "OFF" }
+        defaults: { basemap: "ArcGIS 30cm Satellite (2025)", lidar: "OFF", blend: "normal", opacity: 80, walls: "OFF", plans: "OFF", markers: "ALL", parcels: "OFF" }
     },
 
     // /lidar/: set up for looking at the LiDAR hillshade
@@ -29,12 +29,12 @@ export const PRESETS = {
 
     // /plans/: set up for looking at the survey plans
     plans: {
-        defaults: { basemap: "ArcGIS Imagery (2022-2024)", lidar: "OFF", blend: "normal", opacity: 80, walls: "OFF", plans: "ALL", markers: "LINES", parcels: "OFF" }
+        defaults: { basemap: "ArcGIS 30cm Satellite (2025)", lidar: "OFF", blend: "normal", opacity: 80, walls: "OFF", plans: "ALL", markers: "LINES", parcels: "OFF" }
     },
 
     // /edit/: the editor for walls, plans and boundary markers (not linked from the site)
     edit: {
-        defaults: { basemap: "ArcGIS Imagery (2022-2024)", lidar: "OFF", blend: "normal", opacity: 80, walls: "COLOR", plans: "ALL", markers: "ALL", parcels: "OFF" }
+        defaults: { basemap: "ArcGIS 30cm Satellite (2025)", lidar: "OFF", blend: "normal", opacity: 80, walls: "COLOR", plans: "ALL", markers: "ALL", parcels: "OFF" }
     }
 };
 

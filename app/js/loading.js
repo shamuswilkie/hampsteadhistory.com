@@ -4,7 +4,7 @@
 // whenever basemap or LiDAR tiles are loading.
 // The CSS fades it in after 0.3 s, so quick loads don't make it flicker.
 //
-// Covers tile layers (NH aerials, LiDAR, USGS imagery, USA Scanned Topo). The
+// Covers tile layers (NH aerials, LiDAR, the USGS topos). The
 // Esri basemaps draw with a different engine and aren't counted.
 
 import { map, bottomButtonsRow } from "./map.js";

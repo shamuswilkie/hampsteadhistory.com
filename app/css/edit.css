@@ -304,3 +304,14 @@ body:has(.leaflet-control-layers-expanded) .edit-panel { display: none; }
 .edit-tip .edit-tip-offsite { margin-top: 3px; font-size: 11px; color: #8a5a00; max-width: 220px; }
 .edit-tip .edit-tip-changed { margin-top: 4px; color: #1565c0; font-weight: 600; }
 .edit-tip .edit-tip-problems { margin-top: 4px; color: #b00020; }
+
+/* A selected old map pin's ends (edit.js labelPinEnds): open circle on the
+   old map, dot today */
+.marker-icon.pin-end-old { background: #fff !important; border: 3px solid #FF6D00 !important; border-radius: 50%; }
+.marker-icon.pin-end-today { background: #FF6D00 !important; border: 2px solid #fff !important; border-radius: 50%; }
+.pin-end-label {
+    background: #FF6D00; color: #fff; border: none; font-weight: 600;
+    padding: 1px 6px; box-shadow: 0 1px 3px rgba(0,0,0,.4);
+}
+.pin-end-label.leaflet-tooltip-left::before { border-left-color: #FF6D00; }
+.pin-end-label.leaflet-tooltip-right::before { border-right-color: #FF6D00; }

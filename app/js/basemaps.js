@@ -118,24 +118,370 @@ function hampsteadTopo(sublayer) {
     });
 }
 
+// Old USGS 7.5-minute topographic maps from Esri's collection of every scanned
+// USGS topo map, one edition at a time: each layer names the scanned sheets
+// (the service's own ids) that together cover Hampstead, top one first.
+// Esri draws them on request, like the GRANIT ones.
+const ESRI_HISTORIC_TOPO = "https://historical1.arcgis.com/arcgis/rest/services/USA_Historical_Topo_Maps/ImageServer";
+
+function usgsTopo(sheetIds, bounds) {
+    return new NHImageTiles(ESRI_HISTORIC_TOPO, {
+        attribution: "USGS Historical Topographic Map Collection, Esri",
+        exportPath: "exportImage",
+        format: "jpgpng",
+        extraParams: "&mosaicRule=" + encodeURIComponent(JSON.stringify({ mosaicMethod: "esriMosaicLockRaster", lockRasterIds: sheetIds })),
+        bounds: L.latLngBounds(bounds),
+        tileSize: 512,
+        maxZoom: 20,
+        updateWhenZooming: false,
+        keepBuffer: 3
+    });
+}
+
+// ---------- Old maps kept as Cloud-Optimized GeoTIFFs ----------
+// A single big image file on someone else's server, already laid out on the
+// web map's grid (EPSG:3857) at one zoom level with smaller copies for zooming
+// out, each in 256-pixel blocks. Each map tile is read straight out of the file
+// (only the bytes it needs) with the geotiff library, which is loaded the first
+// time one of these is shown. The file's "mask" images say which pixels are map.
+const GEOTIFF_LIBRARY = "https://cdn.jsdelivr.net/npm/geotiff@2.1.3/+esm";
+let geotiffLibrary = null;
+const WORLD_HALF = 20037508.342789244;   // Half the web map's width, in metres
+
+const GeoTiffTiles = L.GridLayer.extend({
+    options: {
+        tileSize: 256,
+        updateWhenZooming: false,
+        keepBuffer: 3,
+        maxZoom: 22
+    },
+
+    initialize: function (url, options) {
+        this._fileUrl = url;
+        L.setOptions(this, options);
+    },
+
+    // The file's images (largest first) and their masks, opened once
+    _open: function () {
+        if (!this._file) {
+            if (!geotiffLibrary) geotiffLibrary = import(GEOTIFF_LIBRARY);
+            this._file = geotiffLibrary.then(async lib => {
+                const tiff = await lib.fromUrl(this._fileUrl);
+                const count = await tiff.getImageCount();
+                const images = [], masks = [];
+                for (let i = 0; i < count; i++) {
+                    const image = await tiff.getImage(i);
+                    ((image.fileDirectory.NewSubfileType || 0) & 4 ? masks : images).push(image);
+                }
+                if (this.options.pins) await loadOldMapPins();
+                return { images, masks, origin: images[0].getOrigin(), size: images[0].getResolution()[0] };
+            });
+            this._file.catch(() => { this._file = null; });   // Try again next time
+        }
+        return this._file;
+    },
+
+    createTile: function (coords, done) {
+        const tile = document.createElement("canvas");
+        tile.width = tile.height = this.getTileSize().x;
+        this._draw(coords, tile).then(() => done(null, tile), err => done(err, tile));
+        return tile;
+    },
+
+    _draw: async function (coords, tile) {
+        const file = await this._open();
+        const level = this.options.maxNativeZoom - coords.z;   // 0: the file's full size
+        const image = file.images[level];
+        if (!image) return;
+        const size = tile.width;
+        const pixel = file.size * Math.pow(2, level);           // The file's metres per pixel
+        const tileMetres = 2 * WORLD_HALF / Math.pow(2, coords.z);
+        const tileLeft = -WORLD_HALF + coords.x * tileMetres, tileTop = WORLD_HALF - coords.y * tileMetres;
+
+        // Where in the file each point of the tile comes from (file pixels), on
+        // a grid every STEP pixels; the points between are interpolated
+        const STEP = 32, n = size / STEP + 1;
+        const from = new Float64Array(n * n * 2);
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (let j = 0; j < n; j++) {
+            for (let i = 0; i < n; i++) {
+                const [mx, my] = this._source(tileLeft + i * STEP * tileMetres / size, tileTop - j * STEP * tileMetres / size);
+                const fx = (mx - file.origin[0]) / pixel, fy = (file.origin[1] - my) / pixel;
+                from[(j * n + i) * 2] = fx;
+                from[(j * n + i) * 2 + 1] = fy;
+                minX = Math.min(minX, fx); maxX = Math.max(maxX, fx);
+                minY = Math.min(minY, fy); maxY = Math.max(maxY, fy);
+            }
+        }
+        const win = [Math.max(0, Math.floor(minX) - 1), Math.max(0, Math.floor(minY) - 1),
+                     Math.min(image.getWidth(), Math.ceil(maxX) + 1), Math.min(image.getHeight(), Math.ceil(maxY) + 1)];
+        const w = win[2] - win[0], h = win[3] - win[1];
+        if (w <= 0 || h <= 0) return;
+        const [rgb, mask] = await Promise.all([
+            image.readRGB({ window: win, interleave: true }),
+            file.masks[level] ? file.masks[level].readRasters({ window: win, interleave: true }) : null
+        ]);
+        const pixels = new ImageData(size, size);
+        const out = pixels.data;
+        for (let y = 0; y < size; y++) {
+            const gj = Math.min(n - 2, Math.floor(y / STEP)), ty = (y - gj * STEP) / STEP;
+            for (let x = 0; x < size; x++) {
+                const gi = Math.min(n - 2, Math.floor(x / STEP)), tx = (x - gi * STEP) / STEP;
+                const a = (gj * n + gi) * 2, b = a + 2, c = a + n * 2, d = c + 2;
+                const fx = (from[a] * (1 - tx) + from[b] * tx) * (1 - ty) + (from[c] * (1 - tx) + from[d] * tx) * ty;
+                const fy = (from[a + 1] * (1 - tx) + from[b + 1] * tx) * (1 - ty) + (from[c + 1] * (1 - tx) + from[d + 1] * tx) * ty;
+                const sx = Math.floor(fx) - win[0], sy = Math.floor(fy) - win[1];
+                if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+                const k = sy * w + sx;
+                if (mask && !mask[k]) continue;
+                const o = (y * size + x) * 4;
+                out[o] = rgb[k * 3];
+                out[o + 1] = rgb[k * 3 + 1];
+                out[o + 2] = rgb[k * 3 + 2];
+                out[o + 3] = 255;
+            }
+        }
+        tile.getContext("2d").putImageData(pixels, 0, 0);
+    },
+
+    // Where a point on the ground (web map metres) is drawn in the file: the
+    // file's own placement, bent by this map's pins (see fitWarp), unless the
+    // editor is showing it unfitted
+    _source: function (mx, my) {
+        if (!this.options.pins || !oldMapFitted) return [mx, my];
+        if (this._warpPins !== pinsVersion) {
+            const points = pinsOf(this.options.pins);
+            this._warp = points.length ? fitWarp({ points: points, keepRadius: this.options.keepRadius, keepCount: this.options.keepCount }) : null;
+            this._warpPins = pinsVersion;
+        }
+        return this._warp ? this._warp(mx, my) : [mx, my];
+    }
+});
+
+// Rubber-sheeting an old map onto the ground. `points` are matching spots:
+// [lng, lat on the ground today, lng, lat where the old map (as placed by its
+// file) shows it]. Returns a function from ground metres to old-map metres that
+// lands every point exactly on its match and bends smoothly in between (a thin-
+// plate spline). A ring of points keepRadius (web map metres) out stays put,
+// and past it the bending fades away over another half keepRadius, leaving the
+// rest of the map where its file puts it.
+function fitWarp({ points, keepRadius, keepCount }) {
+    const crs = L.CRS.EPSG3857;
+    const m = (lng, lat) => crs.project(L.latLng(lat, lng));
+    const ground = [], shift = [];
+    points.forEach(([lng, lat, oldLng, oldLat]) => {
+        const g = m(lng, lat), o = m(oldLng, oldLat);
+        ground.push([g.x, g.y]);
+        shift.push([o.x - g.x, o.y - g.y]);
+    });
+    const cx = ground.reduce((s, p) => s + p[0], 0) / ground.length;
+    const cy = ground.reduce((s, p) => s + p[1], 0) / ground.length;
+    for (let i = 0; i < keepCount; i++) {
+        const a = 2 * Math.PI * i / keepCount;
+        ground.push([cx + keepRadius * Math.cos(a), cy + keepRadius * Math.sin(a)]);
+        shift.push([0, 0]);
+    }
+    // Spline: shift(p) = a0 + a1·x + a2·y + Σ wᵢ·U(|p − pᵢ|), U(r) = r² log r,
+    // in kilometres from the middle so the numbers stay small
+    const P = ground.map(([x, y]) => [(x - cx) / 1000, (y - cy) / 1000]);
+    const N = P.length, U = r => r > 0 ? r * r * Math.log(r) : 0;
+    const A = [];
+    for (let i = 0; i < N + 3; i++) A.push(new Float64Array(N + 3));
+    for (let i = 0; i < N; i++) {
+        for (let j = 0; j < N; j++) A[i][j] = U(Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]));
+        A[i][N] = A[N][i] = 1;
+        A[i][N + 1] = A[N + 1][i] = P[i][0];
+        A[i][N + 2] = A[N + 2][i] = P[i][1];
+    }
+    const solve = values => {   // Gaussian elimination with partial pivoting
+        const M = A.map((row, i) => { const r = Array.from(row); r.push(i < N ? values[i] : 0); return r; });
+        const size = N + 3;
+        for (let c = 0; c < size; c++) {
+            let best = c;
+            for (let r = c + 1; r < size; r++) if (Math.abs(M[r][c]) > Math.abs(M[best][c])) best = r;
+            [M[c], M[best]] = [M[best], M[c]];
+            for (let r = c + 1; r < size; r++) {
+                const f = M[r][c] / M[c][c];
+                for (let k = c; k <= size; k++) M[r][k] -= f * M[c][k];
+            }
+        }
+        const x = new Float64Array(size);
+        for (let r = size - 1; r >= 0; r--) {
+            let v = M[r][size];
+            for (let k = r + 1; k < size; k++) v -= M[r][k] * x[k];
+            x[r] = v / M[r][r];
+        }
+        return x;
+    };
+    const wx = solve(shift.map(s => s[0])), wy = solve(shift.map(s => s[1]));
+    const fadeFrom = keepRadius / 1000, fadeTo = 1.5 * keepRadius / 1000;
+    return function (mx, my) {
+        const x = (mx - cx) / 1000, y = (my - cy) / 1000;
+        const r = Math.hypot(x, y);
+        if (r >= fadeTo) return [mx, my];
+        let dx = wx[N] + wx[N + 1] * x + wx[N + 2] * y, dy = wy[N] + wy[N + 1] * x + wy[N + 2] * y;
+        for (let i = 0; i < N; i++) {
+            const u = U(Math.hypot(x - P[i][0], y - P[i][1]));
+            dx += wx[i] * u;
+            dy += wy[i] * u;
+        }
+        if (r > fadeFrom) {
+            const t = (r - fadeFrom) / (fadeTo - fadeFrom), keep = 1 - t * t * (3 - 2 * t);
+            dx *= keep;
+            dy *= keep;
+        }
+        return [mx + dx, my + dy];
+    };
+}
+
+// Web map (EPSG:3857) metres to a latitude/longitude box
+function boundsFromMetres(xmin, ymin, xmax, ymax) {
+    const crs = L.CRS.EPSG3857;
+    return L.latLngBounds(crs.unproject(L.point(xmin, ymin)), crs.unproject(L.point(xmax, ymax)));
+}
+
+// J. Chace's 1857 map of Rockingham County (landowners' names), as scanned and
+// fitted to the ground by the Harvard Map Collection; sheet 3 of 4 (the
+// southwest part) covers Hampstead. Full detail at zoom 14.
+//
+// Harvard's fit is off by up to about 700 m around Hampstead, and not by the
+// same amount everywhere, so it's bent to fit here by the pins in
+// app/data/OldMapPins.geojson (see "Old maps: pins" below), placed in the editor.
+
+function chace1857() {
+    return new GeoTiffTiles("https://hgl.harvard.edu/data/public/G3743_R6_1857_C4_SH3.tif", {
+        attribution: "Harvard Map Collection, Harvard College Library",
+        minNativeZoom: 8,
+        maxNativeZoom: 14,
+        bounds: boundsFromMetres(-7969018.82, 5261313.53, -7905423.21, 5342031.03),
+        pins: "Chace 1857",
+        keepRadius: 12000,
+        keepCount: 16
+    });
+}
+
+// ---------- Old maps: pins ----------
+// Pins fit an old map to today's ground: each one is a line from a spot on the
+// old map (where its file places it) to the same spot today. They're kept in
+// app/data/OldMapPins.geojson (Map: which old map; Name: what the spot is) and
+// placed in the editor, which hands its unsaved changes here as they happen.
+
+export const OLD_MAPS = ["Chace 1857"];   // The Map values pins can have
+
+let pinFeatures = [];          // The pins' features
+let pinsVersion = 0;           // Goes up when they change (layers then fit again)
+let pinsLoading = null;
+let oldMapFitted = true;       // False: old maps drawn as their files place them
+
+function loadOldMapPins() {
+    if (!pinsLoading) {
+        pinsLoading = fetch(new URL("../data/OldMapPins.geojson", import.meta.url))
+            .then(r => r.json())
+            .then(fc => { if (!pinsVersion) { pinFeatures = fc.features || []; pinsVersion++; } })
+            .catch(err => console.error("Old map pins couldn't be loaded", err));
+    }
+    return pinsLoading;
+}
+
+// [ground lng, lat, old-map lng, lat] for each of a map's pins
+function pinsOf(mapName) {
+    const points = [];
+    pinFeatures.forEach(function (f) {
+        if (f.properties.Map !== mapName || !f.geometry) return;
+        const line = f.geometry.type === "MultiLineString" ? f.geometry.coordinates[0] : f.geometry.coordinates;
+        if (!line || line.length !== 2) return;
+        points.push([line[1][0], line[1][1], line[0][0], line[0][1]]);
+    });
+    return points;
+}
+
+// Draw the old maps that have pins again (once things settle)
+let refitTimer = null;
+function refitOldMaps() {
+    clearTimeout(refitTimer);
+    refitTimer = setTimeout(function () {
+        Object.values(basemapLayers).forEach(function (layer) {
+            if (layer.options && layer.options.pins && map.hasLayer(layer)) layer.redraw();
+        });
+    }, 250);
+}
+
+// The pins, drawn in the editor: an orange line from the old-map spot (open
+// circle) to today's spot (dot). Not interactive: the editor finds them itself.
+map.createPane("oldMapPins").style.zIndex = 580;
+map.getPane("oldMapPins").style.pointerEvents = "none";
+const pinsLayer = L.layerGroup();
+let pinsHidden = null;
+
+function drawPins() {
+    pinsLayer.clearLayers();
+    const look = { pane: "oldMapPins", interactive: false, pmIgnore: true, snapIgnore: true };
+    pinFeatures.forEach(function (f) {
+        if (f.properties.id === pinsHidden || !f.geometry) return;
+        const line = f.geometry.type === "MultiLineString" ? f.geometry.coordinates[0] : f.geometry.coordinates;
+        if (!line || !line.length) return;
+        const ll = line.map(c => [c[1], c[0]]);
+        if (!oldMapFitted && ll.length > 1) {
+            L.polyline(ll, Object.assign({ color: "#FF6D00", weight: 2, dashArray: "4,4" }, look)).addTo(pinsLayer);
+            L.circleMarker(ll[0], Object.assign({ radius: 5, color: "#FF6D00", weight: 2, fill: false }, look)).addTo(pinsLayer);
+        }
+        L.circleMarker(ll[ll.length - 1], Object.assign({ radius: 4, color: "#ffffff", weight: 1.5, fillColor: "#FF6D00", fillOpacity: 1 }, look))
+            .bindTooltip(f.properties.Name || "", { direction: "top", offset: [0, -6] })
+            .addTo(pinsLayer);
+    });
+}
+
+// From the editor: the pins as they now are (hide: the one it's drawing itself)
+export function setOldMapPins(fc, hide) {
+    pinFeatures = fc.features || [];
+    pinsHidden = hide == null ? null : hide;
+    pinsVersion++;
+    pinsLoading = Promise.resolve();
+    drawPins();
+    if (oldMapFitted) refitOldMaps();
+}
+
+// From the editor: show the pins (while editing them)
+export function showOldMapPins(visible) {
+    if (visible) pinsLayer.addTo(map); else pinsLayer.remove();
+}
+
+// From the editor: old maps fitted by their pins (true), or as their files
+// place them (false: for placing pins, whose old-map ends are in the file's places)
+export function setOldMapFitted(fitted) {
+    if (oldMapFitted === fitted) return;
+    oldMapFitted = fitted;
+    drawPins();
+    refitOldMaps();
+}
+
 const DEFAULT_BASEMAP = preset.defaults.basemap; // This page's starting basemap (presets.js)
 
 // These names must match the labels in basemapLayers below exactly.
 // Mono walls draw white on these and black on everything else.
 const darkBasemaps = new Set([
-    "ArcGIS Imagery (2022-2024)",
-    "USGS Imagery (2017-2021)",
-    "NH Aerial (2021/2022:6in)",
-    "NH Aerial (2018:60cm)",
-    "NH Aerial (2015:1ft)",
-    "NH Aerial (2012:1m)",
-    "NH Aerial (2010–2011:1ft)",
-    "NH Aerial (1974)",
-    "NH Aerial (1962)",
+    "ArcGIS 30cm Satellite (2025)",
+    "NH 30cm Aerial (2023)",
+    "NH 6in Aerial (2021/2022, leaf off)",
+    "NH 60cm Aerial (2021)",
+    "NH 60cm Aerial (2018)",
+    "NH 60cm Aerial (2016)",
+    "NH 1ft Aerial (2015, leaf off)",
+    "NH 1m Aerial (2014)",
+    "NH 1m Aerial (2012)",
+    "NH 1m Aerial (2011)",
+    "NH 1ft Aerial (2010–2011, leaf off)",
+    "NH 1m Aerial (2009)",
+    "NH 1m Aerial (2008)",
+    "NH 1ft Aerial (2005, leaf off)",
+    "NH 1m Aerial (2003)",
+    "NH 1m Aerial (1992–1998)",
+    "NH 3ft Aerial (1974)",
+    "NH 3ft Aerial (1962)",
     "ArcGIS Dark Gray",
-    "ArcGIS Hillshade (dark)",
-    "NH LiDAR Bare Earth (NW)",
-    "NH LiDAR Bare Earth (NE)"
+    "ArcGIS Hillshade (Dark)",
+    "NH LiDAR Bare Earth NW (2022)",
+    "NH LiDAR Bare Earth NE (2022)"
 ]);
 
 // Basemaps, grouped under the headings in basemapGroupStarts below.
@@ -147,58 +493,133 @@ const basemapLayers = {
     "ArcGIS Light Gray": getV2Basemap("arcgis/light-gray"),
     "ArcGIS Dark Gray": getV2Basemap("arcgis/dark-gray"),
     // --- Satellite/Aerial ---
-    "ArcGIS Imagery (2022-2024)": getV2Basemap("arcgis/imagery"),
-    "USGS Imagery (2017-2021)": L.tileLayer.wms(
-        "https://basemap.nationalmap.gov/arcgis/services/USGSImageryOnly/MapServer/WMSServer",
-        {
-            layers: "0",
-            format: "image/png",
-            minZoom: 0,
-            maxZoom: 20,
-            transparent: false,
-            attribution: "USGS The National Map"
-        }
-    ),
-    "NH Aerial (2021/2022:6in)": nhImageLayer("NH_2021_2022_6in_RGB", "NH GRANIT / USGS"),
-    "NH Aerial (2018:60cm)":     nhImageLayer("NH_NAIP_2018_RGB", "NH GRANIT / USDA"),
-    "NH Aerial (2015:1ft)":      nhImageLayer("NH_2015_1ft_RGB", "NH GRANIT"),
+    "ArcGIS 30cm Satellite (2025)": getV2Basemap("arcgis/imagery"),
+    "NH 30cm Aerial (2023)":     nhImageLayer("NH_NAIP_2023_30cm", "NH GRANIT / USDA"),
+    "NH 6in Aerial (2021/2022, leaf off)": nhImageLayer("NH_2021_2022_6in_RGB", "NH GRANIT / USGS"),
+    // Four-band (with infrared) services: show the first three, red, green and blue
+    "NH 60cm Aerial (2021)":     nhImageLayer("NH_NAIP_2021", "NH GRANIT / USDA", { extraParams: "&bandIds=0,1,2" }),
+    "NH 60cm Aerial (2018)":     nhImageLayer("NH_NAIP_2018_RGB", "NH GRANIT / USDA"),
+    "NH 60cm Aerial (2016)":     nhImageLayer("NH_NAIP_2016_RGB", "NH GRANIT / USDA", { extraParams: "&bandIds=0,1,2" }),
+    "NH 1ft Aerial (2015, leaf off)":      nhImageLayer("NH_2015_1ft_RGB", "NH GRANIT"),
+    "NH 1m Aerial (2014)":       nhImageLayer("NH_NAIP_2014_RGB", "NH GRANIT / USDA", { extraParams: "&bandIds=0,1,2" }),
     // This service doesn't mark its "no data" areas, so they'd come back black;
     // treat pixels that are black in every band as "no data" (see-through)
-    "NH Aerial (2012:1m)":       nhImageLayer("NH_NAIP_2012", "NH GRANIT / USDA",
+    "NH 1m Aerial (2012)":       nhImageLayer("NH_NAIP_2012", "NH GRANIT / USDA",
                                      { extraParams: "&noData=0&noDataInterpretation=esriNoDataMatchAll" }),
-    "NH Aerial (2010–2011:1ft)": nhImageLayer("NH_2010_2011_1ft_RGB", "NH GRANIT / UNH"),
-    "NH Aerial (1974)":          nhImageLayer("Regional1974Pan", "NH GRANIT / UNH"),
-    "NH Aerial (1962)":          nhImageLayer("Regional1962Pan", "NH GRANIT / UNH"),
-    // --- Topo ---
-    "USA Scanned Topo": L.esri.tiledMapLayer({
+    "NH 1m Aerial (2011)":       nhImageLayer("NH_NAIP_2011_RGB", "NH GRANIT / USDA", { extraParams: "&bandIds=0,1,2" }),
+    "NH 1ft Aerial (2010–2011, leaf off)": nhImageLayer("NH_2010_2011_1ft_RGB", "NH GRANIT / UNH"),
+    "NH 1m Aerial (2009)":       nhImageLayer("NH_NAIP_2009_RGB", "NH GRANIT / USDA"),
+    "NH 1m Aerial (2008)":       nhImageLayer("NH_NAIP_2008_RGB", "NH GRANIT / USDA"),
+    "NH 1ft Aerial (2005, leaf off)":      nhImageLayer("Regional_2005_1ft_RGB", "NH GRANIT"),
+    "NH 1m Aerial (2003)":       nhImageLayer("NH_NAIP_2003_RGB", "NH GRANIT / USDA"),
+    // Black-and-white: the 1998 photos where there are some, else 1995 or 1992
+    "NH 1m Aerial (1992–1998)":  nhImageLayer("NH_DOQs_92_98", "NH GRANIT / USGS"),
+    "NH 3ft Aerial (1974)":          nhImageLayer("Regional1974Pan", "NH GRANIT / UNH"),
+    "NH 3ft Aerial (1962)":          nhImageLayer("Regional1962Pan", "NH GRANIT / UNH"),
+    // --- Topographic ---
+    // Esri's seamless USA topo: National Geographic's TOPO! scans of the USGS
+    // 7.5' quads (here the 1979-1988 editions)
+    "USA USGS 7.5′ Topo (1979–1988)": L.esri.tiledMapLayer({
         url: "https://server.arcgisonline.com/ArcGIS/rest/services/USA_Topo_Maps/MapServer",
         maxNativeZoom: 15,
         maxZoom: 18,
         attribution: "Esri, National Geographic, USGS"
     }),
-    "Hampstead Topo (1956)": hampsteadTopo(249),
-    "Hampstead Topo (1947)": hampsteadTopo(250),
-    "Hampstead Topo (1935)": hampsteadTopo(251),
-    "Hampstead Topo (1893)": hampsteadTopo(252),
+    // 1:24,000 sheets: Sandown and Kingston (1981, the north half of town) and
+    // Salem Depot (1979, the south half), with the 1:25,000 Haverhill sheet
+    // (1985) under them for the town's southeast corner
+    "Hampstead Area USGS 7.5′ Topo (1979–1985)": usgsTopo([7027, 6871, 7019, 5171], [[42.75, -71.25], [43.0, -71.0]]),
+    "Hampstead Area USGS 15′ Topo (1956)": hampsteadTopo(249),
+    "Hampstead Area USGS 15′ Topo (1947)": hampsteadTopo(250),
+    "Hampstead Area USGS 15′ Topo (1935)": hampsteadTopo(251),
+    "Hampstead Area USGS 15′ Topo (1893)": hampsteadTopo(252),
+    // --- Old Maps ---
+    "Chace Rockingham County (1857)": chace1857(),
     // --- Terrain ---
-    "ArcGIS Topographic": getV2Basemap("arcgis/topographic"),
     "ArcGIS Terrain": getV2Basemap("arcgis/terrain"),
-    "ArcGIS Hillshade (light)": getV2Basemap("arcgis/hillshade/light"),
-    "ArcGIS Hillshade (dark)": getV2Basemap("arcgis/hillshade/dark"),
-    "NH LiDAR Bare Earth (NW)": nhImageLayer("LiDAR_Bare_Earth_NW_HS_NH_2022_img", "NH GRANIT / UNH"),
-    "NH LiDAR Bare Earth (NE)": nhImageLayer("LiDAR_Bare_Earth_NE_HS_NH_2022_img", "NH GRANIT / UNH")
+    "ArcGIS Hillshade (Light)": getV2Basemap("arcgis/hillshade/light"),
+    "ArcGIS Hillshade (Dark)": getV2Basemap("arcgis/hillshade/dark"),
+    "NH LiDAR Bare Earth NW (2022)": nhImageLayer("LiDAR_Bare_Earth_NW_HS_NH_2022_img", "NH GRANIT / UNH"),
+    "NH LiDAR Bare Earth NE (2022)": nhImageLayer("LiDAR_Bare_Earth_NE_HS_NH_2022_img", "NH GRANIT / UNH"),
+    // Lit from several directions at once, so no slope direction is hidden in shadow
+    "NH LiDAR Bare Earth Multi (2022)": nhImageLayer("LiDAR_Bare_Earth_multi_HS_NH_2022", "NH GRANIT / UNH"),
+    // Steepness: white is flat, black is 30° or steeper
+    "NH LiDAR Slope (2020)": nhImageLayer("LiDAR_Derived_Slope_Degree_NH", "NH GRANIT / UNH", {
+        format: "png",
+        extraParams: "&renderingRule=" + encodeURIComponent(JSON.stringify({
+            rasterFunction: "Stretch",
+            rasterFunctionArguments: { StretchType: 5, Min: 255, Max: 0, Statistics: [[0, 30, 8, 5]], DRA: false }
+        }))
+    }),
+    // First returns: the tops of trees and buildings, not the ground
+    "NH LiDAR Surface Multi (2020)": nhImageLayer("DSM_Multi_HS_NH", "NH GRANIT / UNH"),
+    // Height above the ground (surface minus bare earth): trees and buildings on flat ground
+    "NH LiDAR Above Ground Multi (2020)": nhImageLayer("nDSM_Multi_HS_NH", "NH GRANIT / UNH"),
+    // The older (2011) seacoast LiDAR, coarser
+    "NH LiDAR Seacoast (2011)": nhImageLayer("Southeast_LiDAR_HS", "NH GRANIT / UNH")
 };
+
+// Basemaps just added, still being tried out: listed in red (none now)
+const NEW_BASEMAPS = new Set([]);
+
+// The clearest for seeing the ground (walls, cellar holes, paths): fine detail,
+// flown in spring before the leaves came out. Starred in the list.
+const BEST_BASEMAPS = new Set([
+    "NH 6in Aerial (2021/2022, leaf off)", "NH 1ft Aerial (2015, leaf off)",
+    "NH 1ft Aerial (2010–2011, leaf off)", "NH 1ft Aerial (2005, leaf off)"
+]);
 
 // Heading shown in the basemap list just above each named basemap
 const basemapGroupStarts = {
     "ArcGIS Navigation": "Basic",
-    "ArcGIS Imagery (2022-2024)": "Satellite/Aerial",
-    "USA Scanned Topo": "Topo",
-    "ArcGIS Topographic": "Terrain"
+    "ArcGIS 30cm Satellite (2025)": "Satellite/Aerial",
+    "USA USGS 7.5′ Topo (1979–1988)": "Topographic",
+    "Chace Rockingham County (1857)": "Old Maps",
+    "ArcGIS Terrain": "Terrain"
 };
 
 // Basemaps that have been renamed: old saved settings and shared links still find them
-const RENAMED = { "ArcGIS Topo": "ArcGIS Topographic" };
+const RENAMED = {
+    "ArcGIS Topo": "ArcGIS Terrain",
+    "ArcGIS Topographic": "ArcGIS Terrain",
+    "USGS Imagery (2017-2021)": "NH 60cm Aerial (2021)",
+    "USGS Quads (1968)": "Hampstead Area USGS 7.5′ Topo (1979–1985)",
+    "USGS Quads (1955)": "Hampstead Area USGS 7.5′ Topo (1979–1985)",
+    "ArcGIS Imagery (2022-2024)": "ArcGIS 30cm Satellite (2025)",
+    "NH Aerial (2023:30cm)": "NH 30cm Aerial (2023)",
+    "NH Aerial (2021/2022:6in)": "NH 6in Aerial (2021/2022, leaf off)",
+    "NH Aerial (2021:60cm)": "NH 60cm Aerial (2021)",
+    "NH Aerial (2018:60cm)": "NH 60cm Aerial (2018)",
+    "NH Aerial (2016:60cm)": "NH 60cm Aerial (2016)",
+    "NH Aerial (2015:1ft)": "NH 1ft Aerial (2015, leaf off)",
+    "NH Aerial (2014:1m)": "NH 1m Aerial (2014)",
+    "NH Aerial (2012:1m)": "NH 1m Aerial (2012)",
+    "NH Aerial (2011:1m)": "NH 1m Aerial (2011)",
+    "NH Aerial (2010–2011:1ft)": "NH 1ft Aerial (2010–2011, leaf off)",
+    "NH Aerial (2009:1m)": "NH 1m Aerial (2009)",
+    "NH Aerial (2008:1m)": "NH 1m Aerial (2008)",
+    "NH Aerial (2005:1ft)": "NH 1ft Aerial (2005, leaf off)",
+    "NH Aerial (2003:1m)": "NH 1m Aerial (2003)",
+    "NH Aerial (1992–1998:1m)": "NH 1m Aerial (1992–1998)",
+    "NH Aerial (1974)": "NH 3ft Aerial (1974)",
+    "NH Aerial (1962)": "NH 3ft Aerial (1962)",
+    "USA Scanned Topo": "USA USGS 7.5′ Topo (1979–1988)",
+    "USGS Quads (1979–1985)": "Hampstead Area USGS 7.5′ Topo (1979–1985)",
+    "Hampstead Topo (1956)": "Hampstead Area USGS 15′ Topo (1956)",
+    "Hampstead Topo (1947)": "Hampstead Area USGS 15′ Topo (1947)",
+    "Hampstead Topo (1935)": "Hampstead Area USGS 15′ Topo (1935)",
+    "Hampstead Topo (1893)": "Hampstead Area USGS 15′ Topo (1893)",
+    "Chace Rockingham Co. (1857)": "Chace Rockingham County (1857)",
+    "ArcGIS Hillshade (light)": "ArcGIS Hillshade (Light)",
+    "ArcGIS Hillshade (dark)": "ArcGIS Hillshade (Dark)",
+    "NH LiDAR Bare Earth (NW)": "NH LiDAR Bare Earth NW (2022)",
+    "NH LiDAR Bare Earth (NE)": "NH LiDAR Bare Earth NE (2022)",
+    "NH LiDAR Bare Earth (multi)": "NH LiDAR Bare Earth Multi (2022)",
+    "NH LiDAR Slope": "NH LiDAR Slope (2020)",
+    "NH LiDAR Surface (multi)": "NH LiDAR Surface Multi (2020)",
+    "NH LiDAR Above Ground (multi)": "NH LiDAR Above Ground Multi (2020)",
+    "NH Aerial (2010-2011:1ft)": "NH 1ft Aerial (2010–2011, leaf off)"
+};
 const newName = name => RENAMED[name] || name;
 
 // ---------- Which basemaps show ----------
@@ -317,6 +738,11 @@ function esc(text) {
     return String(text).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }
 
+// A basemap's name in the list, with a star for the clearest
+function nameHtml(name) {
+    return esc(name) + (BEST_BASEMAPS.has(name) ? ' <span class="basemap-star" title="Among the clearest: fine detail, flown with the leaves off">★</span>' : "");
+}
+
 const BasemapControl = L.Control.extend({
     options: { position: "topleft" },
 
@@ -364,7 +790,7 @@ const BasemapControl = L.Control.extend({
     },
 
     _row: function (name, type, checked) {
-        return `<label class="basemap-row"><input type="${type}" name="basemap" value="${esc(name)}"${checked ? " checked" : ""}> <span>${esc(name)}</span></label>`;
+        return `<label class="basemap-row${NEW_BASEMAPS.has(name) ? " basemap-new" : ""}"><input type="${type}" name="basemap" value="${esc(name)}"${checked ? " checked" : ""}> <span>${nameHtml(name)}</span></label>`;
     },
 
     _render: function () {
@@ -378,7 +804,7 @@ const BasemapControl = L.Control.extend({
                 return `<div class="basemap-stack-row" data-name="${esc(name)}">
                     <div class="basemap-stack-top">
                         <span class="basemap-grip" data-grip title="Drag up or down (higher is drawn on top)" aria-hidden="true">⠿</span>
-                        <label class="basemap-row"><input type="checkbox" name="basemap" value="${esc(name)}" checked${stack.length === 1 ? " disabled" : ""}> <span>${esc(name)}</span></label>
+                        <label class="basemap-row${NEW_BASEMAPS.has(name) ? " basemap-new" : ""}"><input type="checkbox" name="basemap" value="${esc(name)}" checked${stack.length === 1 ? " disabled" : ""}> <span>${nameHtml(name)}</span></label>
                     </div>
                     ${bottom ? `<div class="basemap-solid">Bottom: solid</div>` : `
                     <div class="basemap-opacity">
@@ -390,10 +816,15 @@ const BasemapControl = L.Control.extend({
         }
 
         html += `<div class="leaflet-control-layers-base">`;
+        let group = "";
         Object.keys(basemapLayers).forEach(function (name) {
-            if (basemapGroupStarts[name]) html += `<div class="basemap-group-header">${esc(basemapGroupStarts[name])}</div>`;
+            if (basemapGroupStarts[name]) {
+                // A heading, unless all of its basemaps are up in the stack
+                group = `<div class="basemap-group-header">${esc(basemapGroupStarts[name])}</div>`;
+            }
             if (overlay && stack.includes(name)) return;   // Shown at the top instead
-            html += this._row(name, type, !overlay && name === currentBasemapName);
+            html += group + this._row(name, type, !overlay && name === currentBasemapName);
+            group = "";
         }, this);
         html += `</div>`;
         this._section.innerHTML = html;

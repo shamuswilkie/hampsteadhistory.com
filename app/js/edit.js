@@ -5,7 +5,9 @@
 // Leaflet-Geoman (https://geoman.io, MIT licence) for editing, drawing and snapping.
 //
 // How it works:
-//   - "Editing:" chooses the layer to work on (walls or plans; parcels later).
+//   - "Editing:" chooses the layer to work on (walls, plans, bound markers, or
+//     the pins that fit old maps such as Chace's 1857 map to today's: each pin
+//     goes from a spot on the old map to the same spot today; see basemaps.js).
 //     The settings panel still controls which layers show.
 //   - Walls or plans under the mouse light up orange; click one to edit it.
 //     Drag its points to move them; drag a + between two points to add one;
@@ -40,6 +42,7 @@ import { highlight, HIGHLIGHT } from "./highlight.js";
 import { nhWallAt, nhWallCardHtml } from "./nhwalls.js";
 import { parcelCornersIn } from "./parcels.js";
 import { setMarkersData, markersShown, overrideMarkerChoice, setMarkerTooltips, townLine, photosOf, photoUrls } from "./markers.js";
+import { setOldMapPins, showOldMapPins, setOldMapFitted, OLD_MAPS } from "./basemaps.js";
 
 // ---------- Rules ----------
 
@@ -180,6 +183,31 @@ const LAYERS = {
         name: function (p) { return `Marker ${p.ID || p.id}`; },
         show: setMarkersData,
         style: { color: "#00B7FF", weight: 3 }
+    },
+    // Pins fitting an old map (basemaps.js) to today's ground: a line of two
+    // points, the spot on the old map (as its file places it), then the same
+    // spot today. Shown only while they're being edited.
+    pins: {
+        label: "Old map pins", one: "pin", file: "OldMapPins.geojson", shape: "Line",
+        twoPoints: true,      // Drawing stops at the second point; no + at the ends
+        keepEdited: true,     // The map gets the one being edited too (the old map refits as it moves)
+        fields: [
+            { key: "Map", label: "Old map", type: "select", options: OLD_MAPS },
+            { key: "Name", label: "What the spot is", type: "text", hint: "e.g. Wash Pond outlet, Main St and Emerson Ave, AHP corner" }
+        ],
+        order: ["id", "Map", "Name"],
+        blank: { Map: OLD_MAPS[0], Name: "" },
+        check: function (p, f) {
+            const problems = {};
+            if (!OLD_MAPS.includes(p.Map)) problems.Map = "Choose the old map";
+            if (!String(p.Name || "").trim()) problems.Name = "Say what the spot is";
+            if (f && rings(f.geometry).some(r => r.length !== 2)) problems.Map = (problems.Map ? problems.Map + ". " : "") +
+                "A pin is two points: the spot on the old map, then the same spot today";
+            return problems;
+        },
+        name: function (p) { return `Pin ${p.id}` + (p.Name ? ` · ${p.Name}` : ""); },
+        show: setOldMapPins,
+        style: { color: "#FF6D00", weight: 3, opacity: 1 }
     }
 };
 
@@ -261,6 +289,7 @@ panel.innerHTML = `
         <button type="button" class="edit-icon" data-act="new"></button>
     </div>
     <div class="edit-hint"></div>
+    <label class="edit-row edit-fitted" hidden><input type="checkbox" class="edit-fitted-box"> Show fitted (the old map bent to fit the pins)</label>
     <div class="edit-selected" hidden>
         <div class="edit-selected-head">
             <span class="edit-title"></span>
@@ -308,6 +337,11 @@ function setNote(text, warn) {
 
 function defaultHint() {
     const cfg = LAYERS[active];
+    if (active === "pins") {
+        return selected
+            ? "Drag either end to move it: the first end is the spot on the old map, the second the same spot today. Tick \"Show fitted\" to see the old map bent to fit."
+            : "Pins bend an old map to fit today's: each goes from a spot on the old map to the same spot today. With \"Show fitted\" off, the old map shows where its file puts it: overlay it (basemap list, Overlay) on an aerial or topo, then + and click the spot on the old map, then the same spot today. Click a pin to change it.";
+    }
     if (!isLayerShown(active)) return `${cfg.label} are turned off in the settings panel: turn them on to edit them.`;
     if (selected && LAYERS[selected.key].shape === "Point") return "Drag the marker to move it (it snaps to nearby walls, plans and markers). Typing its GPS position moves it there.";
     return selected
@@ -351,6 +385,7 @@ function refreshPanel() {
     // Until a folder is chosen, only the folder button shows (where saving to a folder works)
     panel.classList.toggle("needs-folder", "showDirectoryPicker" in window && !dataDir);
 
+    $(".edit-fitted").hidden = active !== "pins";
     if (!drawing) setHint(defaultHint());
     refreshCheckList();
 }
@@ -456,7 +491,7 @@ function redraw(key) {
     const layer = data[key];
     const hide = selected && selected.key === key ? selected.id : null;
     // Markers: the town line still goes through the one being edited, so all go, with its id
-    const keep = LAYERS[key].shape === "Point" ? f => !layer.removed.has(f.properties.id)
+    const keep = LAYERS[key].shape === "Point" || LAYERS[key].keepEdited ? f => !layer.removed.has(f.properties.id)
         : f => !layer.removed.has(f.properties.id) && f.properties.id !== hide;
     LAYERS[key].show(Object.assign({}, layer.fc, { features: layer.features.filter(keep) }), hide);
     scheduleSnapTargets();
@@ -465,6 +500,7 @@ function redraw(key) {
 function isLayerShown(key) {
     if (key === "walls") return wallsShown();
     if (key === "markers") return markersShown();
+    if (key === "pins") return active === "pins";
     return shownPlanIds().size > 0 || (selected && selected.key === key);
 }
 
@@ -472,6 +508,7 @@ function isLayerShown(key) {
 function shownIds(key) {
     if (key === "walls") return wallsShown() ? null : new Set();
     if (key === "markers") return markersShown() ? null : new Set();
+    if (key === "pins") return active === "pins" ? null : new Set();
     return shownPlanIds();
 }
 
@@ -603,6 +640,8 @@ setPlanHover(false);   // The editor does its own highlighting
 // ---------- Editing one feature ----------
 
 const EDIT_OPTIONS = { snappable: true, snapDistance: 15, allowSelfIntersection: true, removeVertexOn: "contextmenu" };
+// Pins keep their two points: no + between them for adding more
+const editOptions = key => LAYERS[key].twoPoints ? Object.assign({ hideMiddleMarkers: true }, EDIT_OPTIONS) : EDIT_OPTIONS;
 
 // keepHistory: the same one again (after Undo, or adding points), keeping its Undo steps
 function select(key, id, zoom, keepHistory) {
@@ -619,7 +658,7 @@ function select(key, id, zoom, keepHistory) {
     selected = { key: key, id: id, layer: layer, history: history || [JSON.stringify(f)] };
     clearHover();
     layer.addTo(map);
-    layer.pm.enable(EDIT_OPTIONS);
+    layer.pm.enable(editOptions(key));
     layer.on("pm:edit pm:vertexremoved pm:vertexadded pm:markerdragend", function () {
         geometryEdited();
         afterLayout();
@@ -667,7 +706,7 @@ function geometryEdited() {
     f.geometry = toMulti(selected.layer.toGeoJSON(false).geometry);
     if (!dragging) record();
     changed(selected.key);
-    if (LAYERS[selected.key].shape === "Point") redraw(selected.key);   // The town line follows
+    if (LAYERS[selected.key].shape === "Point" || LAYERS[selected.key].keepEdited) redraw(selected.key);   // The town line follows; an old map refits
 }
 
 // Stop editing (keeping the changes)
@@ -756,7 +795,8 @@ const END_OFFSET = 26;   // Pixels past the end
 
 function drawEndHandles() {
     endHandles.clearLayers();
-    if (!selected || drawing || LAYERS[selected.key].shape !== "Line") return;
+    labelPinEnds();
+    if (!selected || drawing || LAYERS[selected.key].shape !== "Line" || LAYERS[selected.key].twoPoints) return;
     let parts = selected.layer.getLatLngs();
     if (!Array.isArray(parts[0])) parts = [parts];
     parts.forEach(function (part, index) {
@@ -778,6 +818,25 @@ function drawEndHandles() {
                 startExtend(index, atStart, part[end]);
             }).addTo(endHandles);
         });
+    });
+}
+
+// A selected pin's two ends: "Old map" (open circle) and "Today" (dot), on
+// Geoman's handles, so they follow a drag
+function labelPinEnds() {
+    if (!selected || !LAYERS[selected.key].twoPoints || !selected.layer.pm._markers) return;
+    const handles = selected.layer.pm._markers.flat(Infinity).filter(m => m && m.getLatLng);
+    if (handles.length !== 2) return;
+    // Each label on the far side from the other end, so neither sits on the line
+    const oldOnLeft = handles[0].getLatLng().lng <= handles[1].getLatLng().lng;
+    [["Old map", "pin-end-old"], ["Today", "pin-end-today"]].forEach(function ([text, cls], i) {
+        const m = handles[i];
+        if (m._icon) m._icon.classList.add(cls);
+        const left = (i === 0) === oldOnLeft;
+        const tip = m.getTooltip();
+        if (tip && tip.options.direction === (left ? "left" : "right")) return;
+        if (tip) m.unbindTooltip();
+        m.bindTooltip(text, { permanent: true, direction: left ? "left" : "right", offset: [left ? -10 : 10, 0], className: "pin-end-label" });
     });
 }
 
@@ -1222,6 +1281,8 @@ function isNew(key, id) {
 
 // ---------- New features and parts ----------
 
+let pinTooltips = false;   // Geoman's tooltips are set for drawing a pin
+
 function startDrawing(mode) {
     const cfg = LAYERS[active];
     if (mode === "new") finish();
@@ -1230,6 +1291,21 @@ function startDrawing(mode) {
     drawing = mode;
     clearHover();
     endHandles.clearLayers();
+    if (cfg.twoPoints && mode === "new") {
+        // Geoman's tooltips by the pointer, for pins (back to its own in stopDrawing)
+        pinTooltips = true;
+        map.pm.setLang("pins", { tooltips: {
+            firstVertex: "Click the spot on the old map",
+            continueLine: "Now click the same spot on today's map",
+            finishLine: "Now click the same spot on today's map"
+        } }, "en");
+        // Done at the second point
+        map.once("pm:drawstart", function (e) {
+            e.workingLayer.on("pm:vertexadded", function () {
+                if (e.workingLayer.getLatLngs().length >= 2) setTimeout(() => map.pm.Draw.Line._finishShape(), 0);
+            });
+        });
+    }
     map.doubleClickZoom.disable();
     if (cfg.shape === "Point") {
         map.pm.enableDraw("Marker", { snappable: true, snapDistance: 15, continueDrawing: false,
@@ -1237,7 +1313,8 @@ function startDrawing(mode) {
     } else {
         map.pm.enableDraw(cfg.shape, { snappable: true, snapDistance: 15, finishOn: "dblclick", allowSelfIntersection: true });
     }
-    setHint(cfg.shape === "Point" ? "Click where the new marker goes; Esc cancels."
+    setHint(cfg.twoPoints ? "Click the spot on the old map, then the same spot today; Esc cancels."
+        : cfg.shape === "Point" ? "Click where the new marker goes; Esc cancels."
         : mode === "extend"
         ? "Click to add points to this end, double-click the last one to finish; Esc cancels."
         : "Click to add points, double-click to finish; Esc cancels.");
@@ -1255,9 +1332,10 @@ function stopDrawing() {
     if (!drawing) return;
     drawing = null;
     map.pm.disableDraw();
+    if (pinTooltips) { pinTooltips = false; map.pm.setLang("en"); }
     clearGhosts();
     if (selected && !selected.layer.pm.enabled()) {
-        selected.layer.pm.enable(EDIT_OPTIONS);
+        selected.layer.pm.enable(editOptions(selected.key));
         afterLayout();
     }
     setTimeout(function () { map.doubleClickZoom.enable(); }, 300);   // After the finishing double-click
@@ -1323,7 +1401,7 @@ function revertOne(key, id) {
     const f = layer.byId.get(id);
     const index = layer.features.indexOf(f);
     if (!layer.original.has(id)) {
-        layer.features.splice(index, 1);
+        if (index >= 0) layer.features.splice(index, 1);
         layer.byId.delete(id);
     } else {
         const original = JSON.parse(layer.original.get(id));
@@ -1534,6 +1612,7 @@ async function save() {
         // What's saved is now the starting point
         const layer = data[key];
         layer.features = layer.features.filter(f => !layer.removed.has(f.properties.id));
+        layer.removed.forEach(id => layer.byId.delete(id));   // Else they'd count as unsaved new ones
         layer.removed.clear();
         layer.original.clear();
         layer.features.forEach(f => layer.original.set(f.properties.id, JSON.stringify(f)));
@@ -1702,11 +1781,21 @@ function setActive(key) {
     active = key;
     layerSelect.value = key;
     document.body.classList.toggle("editing-walls", key === "walls");
+    showPins(key === "pins");
     writeLocal(LAYER_KEY, key);
     refreshPanel();
 }
 
 layerSelect.addEventListener("change", function () { setActive(layerSelect.value); });
+
+// Old map pins: shown while they're being edited, with the old maps unfitted
+// (so a click on one is its spot as its file places it) unless "Show fitted"
+function showPins(on) {
+    showOldMapPins(on);
+    setOldMapFitted(!on || $(".edit-fitted-box").checked);
+    if (data.pins) redraw("pins");
+}
+$(".edit-fitted-box").addEventListener("change", function () { showPins(active === "pins"); });
 
 panel.addEventListener("click", function (e) {
     const btn = e.target.closest("button[data-act]");
@@ -1745,6 +1834,7 @@ document.addEventListener("keydown", function (e) {
 
 document.body.classList.add("editing");
 document.body.classList.toggle("editing-walls", active === "walls");
+showPins(active === "pins");
 refreshPanel();
 setHint("Loading…");
 

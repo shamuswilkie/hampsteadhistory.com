@@ -1,0 +1,31 @@
+{
+"type": "FeatureCollection",
+"name": "OldMapPins",
+"features": [
+{"type":"Feature","properties":{"id":1,"Map":"Chace 1857","Name":"Derry–Hampstead–Sandown corner"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.21381428666714,42.91108467561438],[-71.21913836807761,42.91207126714967]]]}},
+{"type":"Feature","properties":{"id":3,"Map":"Chace 1857","Name":"DaHK corner"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.10486332342005,42.895924262565956],[-71.10617869845618,42.895309528530206]]]}},
+{"type":"Feature","properties":{"id":4,"Map":"Chace 1857","Name":"HKP corner"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.12346237591744,42.88017207914001],[-71.12792319836382,42.87966063298993]]]}},
+{"type":"Feature","properties":{"id":5,"Map":"Chace 1857","Name":"AHP corner"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.13588,42.85501],[-71.14383148162116,42.85355319822291]]]}},
+{"type":"Feature","properties":{"id":8,"Map":"Chace 1857","Name":"Wash Pond (middle)"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.17010376435353,42.88379655428333],[-71.17851,42.88696]]]}},
+{"type":"Feature","properties":{"id":10,"Map":"Chace 1857","Name":"Showell Pond (middle)"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.17215,42.90679],[-71.17612,42.90767]]]}},
+{"type":"Feature","properties":{"id":11,"Map":"Chace 1857","Name":"Village: Main St and Emerson Ave"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.17237625544834,42.872313225456665],[-71.18097176037608,42.87452267792642]]]}},
+{"type":"Feature","properties":{"id":12,"Map":"Chace 1857","Name":"West Hampstead: Depot Rd and Route 121"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.21063761942901,42.901896832342224],[-71.21677,42.90388]]]}},
+{"type":"Feature","properties":{"id":13,"Map":"Chace 1857","Name":"East and Rt 111"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.15244361352013,42.87046582460164],[-71.15988228613827,42.870698521075504]]]}},
+{"type":"Feature","properties":{"id":14,"Map":"Chace 1857","Name":"East and Emerson"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.16296661380919,42.87633283216287],[-71.17031457090759,42.87756267237934]]]}},
+{"type":"Feature","properties":{"id":15,"Map":"Chace 1857","Name":"Central and Webber"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.14453708277195,42.8864382544822],[-71.14848203466042,42.886790751284806]]]}},
+{"type":"Feature","properties":{"id":16,"Map":"Chace 1857","Name":"East Hampstead Center"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.13359746429556,42.88954402191433],[-71.13654571868689,42.89005911791704]]]}},
+{"type":"Feature","properties":{"id":17,"Map":"Chace 1857","Name":"Main and Old Derry Road"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.19756665084321,42.88804336771978],[-71.20450823679296,42.891784101225205]]]}},
+{"type":"Feature","properties":{"id":18,"Map":"Chace 1857","Name":"Rt121a Town Line"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.14713204604115,42.89633603997794],[-71.14651754498986,42.89766432019211]]]}},
+{"type":"Feature","properties":{"id":19,"Map":"Chace 1857","Name":"South Island Pond Point"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.20609380123395,42.86095658177446],[-71.20849111397725,42.8591770664551]]]}},
+{"type":"Feature","properties":{"id":20,"Map":"Chace 1857","Name":"West and Rt 111"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.1787247657776,42.85468479188771],[-71.1893677711487,42.856257793137786]]]}},
+{"type":"Feature","properties":{"id":21,"Map":"Chace 1857","Name":"South Danville Center"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.12922806479371,42.90067090737656],[-71.1252831197731,42.90111549192994]]]}},
+{"type":"Feature","properties":{"id":22,"Map":"Chace 1857","Name":"Main and Old County Road"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.11156684939371,42.86685085994417],[-71.11906224493288,42.86653947819648]]]}},
+{"type":"Feature","properties":{"id":23,"Map":"Chace 1857","Name":"4 corners"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.18612631028343,42.906761436868514],[-71.19368239728445,42.90862848598662]]]}},
+{"type":"Feature","properties":{"id":24,"Map":"Chace 1857","Name":"Wash Pond Road Bend"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.17371490633394,42.892334353431885],[-71.18269724268859,42.893912827469904]]]}},
+{"type":"Feature","properties":{"id":25,"Map":"Chace 1857","Name":"Kent Farm Bend"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.18251516830301,42.898247865214834],[-71.19265064243291,42.90084874158258]]]}},
+{"type":"Feature","properties":{"id":26,"Map":"Chace 1857","Name":"Kent Farm and Wash Pond Road"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.17659775077209,42.889221751042015],[-71.18448764081333,42.89222319176563]]]}},
+{"type":"Feature","properties":{"id":27,"Map":"Chace 1857","Name":"Emerson and Wash Pond Road"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.15447571292567,42.88479713874937],[-71.16254767735249,42.88337408041398]]]}},
+{"type":"Feature","properties":{"id":28,"Map":"Chace 1857","Name":"West Sharp Corner"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.17921829223634,42.86514449747223],[-71.19247913360597,42.86825847349369]]]}},
+{"type":"Feature","properties":{"id":29,"Map":"Chace 1857","Name":"Luther Chase"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.18192195892335,42.86203036436533],[-71.19170665740968,42.86168433987908]]]}}
+]
+}

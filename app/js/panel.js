@@ -136,8 +136,11 @@ function setupToolsPanel() {
     toolsPanel.innerHTML = `
         <div class="control-row" data-group="lidar">
             <span class="control-label">LiDAR:</span>
-            <button type="button" data-val="NW">NW</button>
-            <button type="button" data-val="NE">NE</button>
+            <span class="lidar-directions">
+                <button type="button" data-val="NW" title="Lit from the northwest">NW</button>
+                <button type="button" data-val="NE" title="Lit from the northeast">NE</button>
+                <button type="button" data-val="MULTI" title="Lit from several directions at once">Multi</button>
+            </span>
             <button type="button" data-val="OFF">Off</button>
         </div>
         <div class="control-row" data-group="blend">

@@ -1,4 +1,5 @@
-// LiDAR hillshade overlay (NH GRANIT 2022 bare earth, NW and NE), its opacity
+// LiDAR hillshade overlay (NH GRANIT 2022 bare earth: lit from the NW, the NE,
+// or several directions at once), its opacity
 // and its blend mode. The buttons and slider for these are in panel.js.
 //
 // Whenever LiDAR is turned on/off or its opacity changes, this fires a
@@ -16,7 +17,7 @@ const BLEND_MODES = ["normal", "multiply", "soft-light"];
 
 // Saved choices, or this page's defaults (presets.js)
 const defaults = preset.defaults;
-export const startLidar = ["NW", "NE", "OFF"].includes(saved.lidar) ? saved.lidar : defaults.lidar;
+export const startLidar = ["NW", "NE", "MULTI", "OFF"].includes(saved.lidar) ? saved.lidar : defaults.lidar;
 export const startBlend = BLEND_MODES.includes(saved.blend) ? saved.blend : defaults.blend;
 export const startOpacity = (typeof saved.opacity === "number" && saved.opacity >= 0 && saved.opacity <= 100)
     ? saved.opacity : defaults.opacity;
@@ -29,7 +30,8 @@ map.createPane("lidar").style.zIndex = 420;
 
 const lidarLayers = {
     NW: nhImageLayer("LiDAR_Bare_Earth_NW_HS_NH_2022_img", "NH GRANIT / UNH", { pane: "lidar", opacity: opacity / 100 }),
-    NE: nhImageLayer("LiDAR_Bare_Earth_NE_HS_NH_2022_img", "NH GRANIT / UNH", { pane: "lidar", opacity: opacity / 100 })
+    NE: nhImageLayer("LiDAR_Bare_Earth_NE_HS_NH_2022_img", "NH GRANIT / UNH", { pane: "lidar", opacity: opacity / 100 }),
+    MULTI: nhImageLayer("LiDAR_Bare_Earth_multi_HS_NH_2022", "NH GRANIT / UNH", { pane: "lidar", opacity: opacity / 100 })
 };
 
 export function isLidarOn() {
@@ -46,7 +48,7 @@ export function isMapDark() {
     return isDarkBasemap() || (isLidarOn() && opacity > 70);
 }
 
-// LiDAR: "NW", "NE" or "OFF"
+// LiDAR: "NW", "NE", "MULTI" or "OFF"
 export function setLidar(val) {
     if (activeLidar) {
         map.removeLayer(activeLidar);
