@@ -13,7 +13,7 @@
 //
 // Pointing at a parcel shows a card: its tax ID (map-block-lot, as the town
 // writes it), street address (and town, with All on) and area in acres. A
-// click or tap keeps the card docked. Parcels come last when picking (pick.js):
+// click or tap keeps the card docked; for Hampstead's, it links to the tax card. Parcels come last when picking (pick.js):
 // a plan or marker in the same place wins, and clicking again reaches the parcel.
 // In the editor, points being drawn or dragged snap to parcel corners
 // (parcelCornersIn). The Parcels buttons are in panel.js.
@@ -28,7 +28,12 @@ import { unpinPlan } from "./plans.js";
 import { canvasLayer, worldX, worldY, lngOf, latOf, flatten, unflatten, tracePath } from "./canvaslayer.js";
 
 const SERVICE = "https://nhgeodata.unh.edu/hosting/rest/services/Hosted/CAD_ParcelMosaic/FeatureServer/1/query";
-const FIELDS = "objectid,displayid,streetaddress,town,SHAPE__Area";
+const FIELDS = "objectid,displayid,pid,streetaddress,town,SHAPE__Area";
+
+// Hampstead's tax cards (Avitar property cards, on the town's AxisGIS site, run
+// by CAI): named by the state's parcel ID (pid, e.g. 000001000048000000 for
+// 1-48) and the card number (01 for the first). Linked as they are, card 1 only.
+const TAX_CARD_URL = "https://api.axisgis.com/node/axisapi/document-view/HampsteadNH?path=Docs/Batch/Avitar%20Property%20Card/";
 const PAGE = 2000;               // The most the service sends at once
 const ALL_MIN_ZOOM = 14;         // Other towns' parcels load and show from this zoom in
 const CELL_LAT = 0.015, CELL_LNG = 0.02;   // Blocks other towns' parcels load in (about 1.6 km)
@@ -65,7 +70,7 @@ function addFeatures(features, hampstead) {
         const p = f.properties || {};
         const entry = {
             id: f.id, hampstead: hampstead, polys: polys, box: box, size: size,
-            props: { displayid: p.displayid, streetaddress: p.streetaddress, town: p.town, area: p.SHAPE__Area },
+            props: { displayid: p.displayid, pid: p.pid, streetaddress: p.streetaddress, town: p.town, area: p.SHAPE__Area },
             // What search looks in, as the cards show it
             search: { taxid: taxId(p.displayid), address: titleCase(p.streetaddress), town: titleCase(p.town) }
         };
@@ -334,7 +339,15 @@ function cardHtml(entry, full) {
     return `<div class="plan-info-title">${esc(taxId(p.displayid) || "No tax ID")}</div>` +
         (where ? `<div>${esc(where)}</div>` : "") +
         (size ? `<div class="plan-info-owner">${esc(size)}</div>` : "") +
+        (full && taxCardUrl(entry) ? `<a class="plan-info-view-all" href="${esc(taxCardUrl(entry))}" target="_blank" rel="noopener" title="The town's property card for this parcel (opens in a new tab)">Tax card</a>` : "") +
         (full ? `<button type="button" class="plan-info-close" aria-label="Close">&times;</button>` : "");
+}
+
+// A Hampstead parcel's first tax card, or null
+function taxCardUrl(entry) {
+    const pid = String(entry.props.pid || "");
+    if (!entry.hampstead || !/^[0-9A-Z]{18}$/.test(pid) || /^0+$/.test(pid)) return null;
+    return TAX_CARD_URL + pid + "01.pdf";
 }
 
 function makeCard(kind) {

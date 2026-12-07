@@ -13,6 +13,11 @@
 // width and height (any unit, only their ratio counts) let thumbnails take
 // their true shape before they load; they're optional.
 //
+//   showGalleryMessage("Boundary marker AH7", "No photos ...");
+// keeps an open gallery open with just a title and a message (something
+// chosen that has no images), so it doesn't close and reopen while stepping
+// through things; the next openGallery with layout "same" picks up where it was.
+//
 // How it shows:
 //   - Wide screens: docked as a panel down the right-hand side of the page (drag
 //     its left edge to resize), or floating over the whole page; the button in
@@ -40,7 +45,7 @@ const RIBBON_SIZES = { min: 60, initialWide: 130, initialSmall: 96 }; // Ribbon 
 
 const ICONS = {
     tiles: "M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z",
-    single: "M3 5h18v14H3zm2 2v10h14V7z",
+    single: "M3 3h18v12H3zm2 2v8h14V5zM3 17h5v4H3zm6.5 0h5v4h-5zm6.5 0h5v4h-5z",   // One image over a strip of thumbnails
     dock: "M3 4h18v16H3zm2 2v12h8V6zm10 0v12h4V6z",
     float: "M19 7h-8v6h8zm2-4H3a2 2 0 0 0-2 2v14c0 1.1.9 1.98 2 1.98h18c1.1 0 2-.88 2-1.98V5a2 2 0 0 0-2-2zm0 16.01H3V4.98h18z",
     fullscreen: "M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z",
@@ -101,6 +106,7 @@ let el = null;          // The gallery's root element, made on first use
 let viewer = null;      // The Viewer.js instance for the current set
 let state = null;       // { title, items, index, layout }
 let historyPushed = false;
+let settleTimer = null;
 
 function esc(s) {
     return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -133,18 +139,19 @@ function build() {
                 <button type="button" data-act="layout"></button>
                 <button type="button" data-act="dock" class="gallery-dock-button"></button>
                 <button type="button" data-act="fullscreen"></button>
-                <a data-act="original" target="_blank" rel="noopener" title="Open the original scan in a new tab"
-                   aria-label="Open the original scan in a new tab">${icon("original")}</a>
                 ${iconButton("close", "close", "Close (Esc)")}
             </div>
         </header>
         <div class="gallery-body">
+            <p class="gallery-empty"></p>
             <div class="gallery-tiles"></div>
             <div class="gallery-single">
                 <div class="gallery-stage-area">
                     <div class="gallery-stage"></div>
                     <button type="button" class="gallery-arrow gallery-prev" data-act="prev" title="Previous (←)" aria-label="Previous">${icon("prev")}</button>
                     <button type="button" class="gallery-arrow gallery-next" data-act="next" title="Next (→)" aria-label="Next">${icon("next")}</button>
+                    <a class="gallery-original-link gallery-original" data-act="original" target="_blank" rel="noopener" title="Open the original in a new tab"
+                       aria-label="Open the original in a new tab">${icon("original")}</a>
                     <div class="gallery-tools">
                         ${iconButton("zoomOut", "zoomOut", "Zoom out")}
                         ${iconButton("zoomIn", "zoomIn", "Zoom in")}
@@ -193,6 +200,36 @@ function build() {
     tileSize.addEventListener("change", function () {
         savePrefs({ tileSize: Number(tileSize.value) });
     });
+
+    // The single view's "open the original" link: shown with the pointer on the image
+    const area = el.querySelector(".gallery-stage-area");
+    area.addEventListener("mousemove", function (e) {
+        const img = el.querySelector(".gallery-stage .viewer-canvas img");
+        const r = img && img.getBoundingClientRect();
+        const on = Boolean(r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) ||
+            Boolean(e.target.closest(".gallery-original"));
+        if (on !== pointerOnImage || on) { pointerOnImage = on; placeOriginal(); }
+    });
+    area.addEventListener("mouseleave", function () { pointerOnImage = false; placeOriginal(); });
+
+    // Ctrl + mouse wheel over the tiles makes them bigger or smaller, keeping
+    // the tile under the pointer where it is (the plain wheel scrolls them)
+    const tiles = el.querySelector(".gallery-tiles");
+    let saveTimer = null;
+    tiles.addEventListener("wheel", function (e) {
+        if (!(e.ctrlKey || e.metaKey) || !e.deltaY) return;
+        e.preventDefault();
+        const now = Number(tileSize.value);
+        const next = Math.max(TILE_SIZES.min, Math.min(TILE_SIZES.max, now + (e.deltaY < 0 ? TILE_SIZES.step : -TILE_SIZES.step)));
+        if (next === now) return;
+        const anchor = e.target.closest(".gallery-tile");
+        const before = anchor && anchor.getBoundingClientRect().top;
+        tileSize.value = next;
+        setTileSize(next);
+        if (anchor) tiles.scrollTop += anchor.getBoundingClientRect().top - before;
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => savePrefs({ tileSize: next }), 400);
+    }, { passive: false });
 
     document.addEventListener("keydown", function (e) {
         if (!isOpen() || e.target.closest("input, textarea, select")) return;
@@ -315,6 +352,7 @@ function updateButtons() {
     el.querySelector(".gallery-tile-size").hidden = !tiles;
 
     const dockBtn = el.querySelector('[data-act="dock"]');
+    dockBtn.hidden = Boolean(document.fullscreenElement);   // Does nothing in full screen
     dockBtn.innerHTML = icon(isDocked() ? "float" : "dock");
     dockBtn.title = isDocked() ? "Float over the page" : "Dock beside the page";
     dockBtn.setAttribute("aria-label", dockBtn.title);
@@ -343,17 +381,45 @@ function showCaption() {
         : (item.caption || "") + count;
     const original = el.querySelector('[data-act="original"]');
     original.href = item.original || item.src;
-    original.classList.toggle("unavailable", state.layout === "tiles");   // Kept in place so the buttons don't move
     el.querySelector(".gallery-prev").hidden = state.items.length < 2;
     el.querySelector(".gallery-next").hidden = state.items.length < 2;
 }
 
+// "Open the original" over a picture's top-right corner, shown when the pointer is on it
+function originalLink(item, className) {
+    return `<a class="gallery-original-link ${className}" href="${esc(item.original || item.src)}" target="_blank" rel="noopener" ` +
+        `title="Open the original in a new tab" aria-label="Open the original in a new tab">${icon("original")}</a>`;
+}
+
+// Single view: the link sits at the big image's top-right corner (kept inside
+// the window), shown while the pointer is over the image or the link
+let pointerOnImage = false;
+function placeOriginal() {
+    const link = el.querySelector(".gallery-original");
+    const img = el.querySelector(".gallery-stage .viewer-canvas img");
+    const area = el.querySelector(".gallery-stage-area");
+    const touch = !window.matchMedia("(hover: hover)").matches;
+    const show = state && state.layout === "single" && img && !el.querySelector(".gallery-stage").classList.contains("gallery-settling") &&
+        (pointerOnImage || touch);
+    link.classList.toggle("visible", Boolean(show));
+    if (!show) return;
+    const r = img.getBoundingClientRect(), a = area.getBoundingClientRect();
+    const size = link.offsetWidth || 40, GAP = 6;
+    const left = Math.max(GAP, Math.min(r.right, a.right) - a.left - size - GAP);
+    const top = Math.min(a.height - size - GAP, Math.max(r.top, a.top) - a.top + GAP);
+    link.style.left = left + "px";
+    link.style.top = top + "px";
+}
+
 function renderTiles() {
     el.querySelector(".gallery-tiles").innerHTML = state.items.map((item, i) => `
-        <button type="button" class="gallery-tile${i === state.index ? " current" : ""}" data-index="${i}">
-            ${thumbHtml(item)}
-            <span>${esc(item.caption || "")}</span>
-        </button>`).join("");
+        <div class="gallery-tile-wrap">
+            <button type="button" class="gallery-tile${i === state.index ? " current" : ""}" data-index="${i}">
+                ${thumbHtml(item)}
+                <span>${esc(item.caption || "")}</span>
+            </button>
+            ${originalLink(item, "gallery-tile-original")}
+        </div>`).join("");
     const current = el.querySelector(".gallery-tile.current");
     if (current) current.scrollIntoView({ block: "nearest" });
 }
@@ -377,6 +443,11 @@ function markRibbon() {
 
 async function renderSingle() {
     const stage = el.querySelector(".gallery-stage");
+    // Hidden until the viewer has sized and centred the image (see "viewed"),
+    // so nothing shows at the top of the stage meanwhile
+    stage.classList.add("gallery-settling");
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => stage.classList.remove("gallery-settling"), 4000);   // In case the image never loads
     if (viewer) { viewer.destroy(); viewer = null; }
     renderRibbon();
     stage.innerHTML = `<ul class="gallery-list">${state.items.map(item =>
@@ -387,6 +458,7 @@ async function renderSingle() {
     try {
         Viewer = await loadViewer();
     } catch (err) {
+        stage.classList.remove("gallery-settling");
         stage.innerHTML = `<p class="gallery-error">The image viewer couldn't load. Check your connection and try again.</p>`;
         return;
     }
@@ -406,7 +478,12 @@ async function renderSingle() {
         loop: true,
         rotateOnTouch: false,          // Pinching zooms without turning the image
         zoomRatio: 0.2,
+        moved: () => placeOriginal(),
+        zoomed: () => placeOriginal(),
+        rotated: () => placeOriginal(),
         viewed: function (e) {
+            stage.classList.remove("gallery-settling");
+            requestAnimationFrame(placeOriginal);
             state.index = e.detail.index;
             showCaption();
             markRibbon();
@@ -463,6 +540,22 @@ export function openGallery(options) {
         }
     }
     setLayout(state.layout);
+}
+
+// An open gallery shows a title and a message instead of images (see the top)
+export function showGalleryMessage(title, message) {
+    if (!isOpen()) return;
+    if (viewer) { viewer.destroy(); viewer = null; }
+    state = { title: title || "", items: [], index: 0, layout: state ? state.layout : "single", empty: true };
+    el.querySelector(".gallery-title").textContent = state.title;
+    el.querySelector(".gallery-caption").textContent = "";
+    el.querySelector(".gallery-empty").textContent = message || "No images";
+    el.querySelector(".gallery-tiles").innerHTML = "";
+    el.querySelector(".gallery-stage").innerHTML = "";
+    el.querySelector(".gallery-ribbon-strip").innerHTML = "";
+    el.dataset.layout = "empty";
+    updateButtons();
+    el.querySelector(".gallery-tile-size").hidden = true;
 }
 
 export function closeGallery() {

@@ -36,7 +36,7 @@ import { map } from "./map.js";
 import { saved, saveSettings, sharedPick } from "./settings.js";
 import { fetchJSON } from "./utils.js";
 import { preset } from "./presets.js";
-import { openGallery, closeGallery, isGalleryOpen } from "../../assets/gallery/gallery.js";
+import { openGallery, isGalleryOpen, showGalleryMessage } from "../../assets/gallery/gallery.js";
 import { planGalleryItems, planHasImages, unpinPlan } from "./plans.js";
 import { highlight, HIGHLIGHT } from "./highlight.js";
 import { registerPick, pickClick, pickDouble, pickingOn } from "./pick.js";
@@ -287,6 +287,14 @@ function galleryFor(props) {
     const plans = planGalleryItems(splitList(props.Plans));
     Object.keys(plans.starts).forEach(n => { starts[n] = items.length + plans.starts[n]; });
     return { items: items.concat(plans.items), starts: starts };
+}
+
+// In the open gallery: this marker's images, or a note that it has none (the
+// gallery stays open, so stepping on to one with images shows them again)
+function showImagesOrNone(props) {
+    if (!showImages(props, null, "same")) {
+        showGalleryMessage(`Boundary marker ${props.ID}`, "No photos or plan images for this marker yet.");
+    }
 }
 
 // at: "photos", a plan number, or nothing (all, as tiles)
@@ -668,7 +676,7 @@ function clickMarker(marker) {
     hideCard();
     choose(marker);
     // With the gallery open, a click shows this marker's images instead
-    if (isGalleryOpen() && !showImages(marker.feature.properties, null, "same")) closeGallery();
+    if (isGalleryOpen()) showImagesOrNone(marker.feature.properties);
 }
 
 function openMarker(marker) {
@@ -779,7 +787,7 @@ fullCard.addEventListener("click", function (e) {
         if (next) {
             choose(next);
             if (!map.getBounds().pad(-0.1).contains(next.getLatLng())) map.panTo(next.getLatLng());
-            if (isGalleryOpen() && !showImages(next.feature.properties, null, "same")) closeGallery();
+            if (isGalleryOpen()) showImagesOrNone(next.feature.properties);
         }
         return;
     }

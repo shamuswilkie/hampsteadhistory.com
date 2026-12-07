@@ -20,7 +20,7 @@ import { saved, saveSettings, sharedPick } from "./settings.js";
 import { fetchJSON } from "./utils.js";
 import { isMapDark } from "./lidar.js";
 import { preset } from "./presets.js";
-import { openGallery, closeGallery, isGalleryOpen } from "../../assets/gallery/gallery.js";
+import { openGallery, isGalleryOpen, showGalleryMessage } from "../../assets/gallery/gallery.js";
 import { registerSearch, searchState, searchMode, searchDataChanged } from "./search.js";
 import { registerPick, pickClick, pickDouble, pickingOn, insideGeometry, measureGeometry } from "./pick.js";
 
@@ -304,12 +304,14 @@ function openPlanImages(number, layout) {
 }
 
 // While the gallery is open, choosing another plan shows that plan's images
-// instead (in the same layout), or closes the gallery if it has none
+// instead (in the same layout), or a note that it has none (the gallery stays
+// open, so choosing one with images shows them again)
 function followChoice() {
     if (!isGalleryOpen() || galleryPlan === pinned) return;
     if (!openPlanImages(null, "same")) {
-        closeGallery();
-        galleryPlan = null;
+        const props = pinned && pinned.feature ? pinned.feature.properties : {};
+        showGalleryMessage(clean(props.PlanName) || "Survey plan", "No images for this plan yet.");
+        galleryPlan = pinned;
     }
 }
 

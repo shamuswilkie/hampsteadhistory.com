@@ -176,6 +176,19 @@
     display: none;
 }
 
+/* Nothing to show for what's chosen (showGalleryMessage): just a message */
+.gallery-empty {
+    display: none;
+    margin: 0;
+    padding: 24px 16px;
+    text-align: center;
+    color: #bbb;
+    font: 15px/1.4 sans-serif;
+}
+.gallery[data-layout="empty"] .gallery-empty { display: block; }
+.gallery[data-layout="empty"] .gallery-single,
+.gallery[data-layout="empty"] .gallery-tiles { display: none; }
+
 .gallery-tile {
     display: flex;
     flex-direction: column;
@@ -281,6 +294,32 @@
 
 .gallery-next {
     right: 8px;
+}
+
+/* Open the original: over a picture's top-right corner while the pointer is
+   on the picture (single view: placed by gallery.js; tiles: on hover). On
+   touch screens, always showing */
+.gallery-original-link {
+    position: absolute;
+    z-index: 10;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+}
+.gallery-original-link:hover { background: rgba(0, 0, 0, 0.85); }
+.gallery-original-link svg { width: 22px; height: 22px; }
+.gallery-original.visible { display: flex; }
+
+.gallery-tile-wrap { position: relative; }
+.gallery-tile-original { top: 14px; right: 14px; }   /* Inside the tile's padding and border */
+.gallery-tile-wrap:hover .gallery-tile-original { display: flex; }
+@media (hover: none) {
+    .gallery-tile-original { display: flex; }
 }
 
 /* Zoom, fit, actual size and rotate buttons, over the bottom of the image */
@@ -420,3 +459,13 @@
         height: 18px;                  /* Easier to grab with a finger */
     }
 }
+
+/* The list of images the viewer reads from never shows itself; and while a
+   new set is settling (gallery.js), the viewer's image stays hidden until
+   it's sized and centred */
+.gallery-list {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+}
+.gallery-stage.gallery-settling .viewer-canvas { visibility: hidden; }
