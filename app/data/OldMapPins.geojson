@@ -26,6 +26,7 @@
 {"type":"Feature","properties":{"id":26,"Map":"Chace 1857","Name":"Kent Farm and Wash Pond Road"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.17659775077209,42.889221751042015],[-71.18448764081333,42.89222319176563]]]}},
 {"type":"Feature","properties":{"id":27,"Map":"Chace 1857","Name":"Emerson and Wash Pond Road"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.15447571292567,42.88479713874937],[-71.16254767735249,42.88337408041398]]]}},
 {"type":"Feature","properties":{"id":28,"Map":"Chace 1857","Name":"West Sharp Corner"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.17921829223634,42.86514449747223],[-71.19247913360597,42.86825847349369]]]}},
-{"type":"Feature","properties":{"id":29,"Map":"Chace 1857","Name":"Luther Chase"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.18192195892335,42.86203036436533],[-71.19170665740968,42.86168433987908]]]}}
+{"type":"Feature","properties":{"id":29,"Map":"Chace 1857","Name":"Luther Chase"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.18192195892335,42.86203036436533],[-71.19170665740968,42.86168433987908]]]}},
+{"type":"Feature","properties":{"id":30,"Map":"Chace 1857","Name":"Main and Kent Farm"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.18187790795355,42.88117272238949],[-71.19107266442467,42.88459702315445]]]}}
 ]
 }
