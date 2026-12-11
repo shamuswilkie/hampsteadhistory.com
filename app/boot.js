@@ -20,7 +20,7 @@
 (function () {
 
     // Bump this whenever any file in app/ changes, so browsers fetch the new copies
-    const VERSION = "104";
+    const VERSION = "106";
 
     const app = new URL(".", document.currentScript.src).href; // This folder (…/app/)
     const site = new URL("../assets/", document.currentScript.src).href; // The site's shared parts (…/assets/)

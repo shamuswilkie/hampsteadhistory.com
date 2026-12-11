@@ -527,6 +527,59 @@ const WarpedTiles = GeoTiffTiles.extend({
     }
 });
 
+// An old map image cut into 256-pixel tiles in its own pixels
+// ({level}/{x}_{y}.webp: level 0 full size, each level half the one before),
+// placed on the web map by a turn, scale and shift (options.place: web metres
+// = a × (x − i·y) + b, as complex numbers), then bent by its pins
+const ImageTiles = WarpedTiles.extend({
+    _draw: async function (coords, tile) {
+        await this._open();
+        const o = this.options, ts = 256;
+        const [ar, ai] = o.place.a, [br, bi] = o.place.b;
+        const scale = Math.hypot(ar, ai), d = ar * ar + ai * ai;
+        // The level whose pixels best match this tile's
+        const tileRes = 2 * WORLD_HALF / (256 * Math.pow(2, coords.z));
+        const level = Math.max(0, Math.min(o.levels - 1, Math.floor(Math.log2(tileRes / scale) + 0.3)));
+        const k = Math.pow(2, level);
+        const toPixel = (mx, my) => {
+            // (m − b) / a, then (x, −y)
+            const ur = mx - br, ui = my - bi;
+            return [(ur * ar + ui * ai) / d / k, -(ui * ar - ur * ai) / d / k];
+        };
+        const grid = sourceGrid(this, coords, tile.width, toPixel);
+        const w = Math.ceil(o.size[0] / k), h = Math.ceil(o.size[1] / k);
+        const x0 = Math.max(0, Math.floor(grid.minX / ts)), x1 = Math.min(Math.ceil(w / ts) - 1, Math.floor(grid.maxX / ts));
+        const y0 = Math.max(0, Math.floor(grid.minY / ts)), y1 = Math.min(Math.ceil(h / ts) - 1, Math.floor(grid.maxY / ts));
+        if (x1 < x0 || y1 < y0 || (x1 - x0 + 1) * (y1 - y0 + 1) > 16) return;
+        const wanted = [];
+        for (let ty = y0; ty <= y1; ty++) {
+            for (let tx = x0; tx <= x1; tx++) wanted.push([tx, ty, this._sourceTile(level, tx, ty)]);
+        }
+        const scratch = document.createElement("canvas");
+        scratch.width = (x1 - x0 + 1) * ts;
+        scratch.height = (y1 - y0 + 1) * ts;
+        const sctx = scratch.getContext("2d", { willReadFrequently: true });
+        let any = false, problem = null;
+        const results = await Promise.allSettled(wanted.map(t => t[2]));
+        results.forEach(function (res, i) {
+            if (res.status === "rejected") { problem = res.reason; return; }
+            if (res.value) { sctx.drawImage(res.value, (wanted[i][0] - x0) * ts, (wanted[i][1] - y0) * ts); any = true; }
+        });
+        if (!any && problem) throw problem;
+        if (!any) return;
+        const sw = scratch.width, sh = scratch.height;
+        const data = sctx.getImageData(0, 0, sw, sh).data;
+        const ox = x0 * ts, oy = y0 * ts;
+        paintTile(tile, grid, function (sx, sy, out, k4) {
+            if (sx < 0 || sy < 0 || sx >= w || sy >= h) return;
+            sx -= ox; sy -= oy;
+            if (sx < 0 || sy < 0 || sx >= sw || sy >= sh) return;
+            const s = (sy * sw + sx) * 4;
+            out[k4] = data[s]; out[k4 + 1] = data[s + 1]; out[k4 + 2] = data[s + 2]; out[k4 + 3] = data[s + 3];
+        });
+    }
+});
+
 // Web map (EPSG:3857) metres to a latitude/longitude box
 function boundsFromMetres(xmin, ymin, xmax, ymax) {
     const crs = L.CRS.EPSG3857;
@@ -581,7 +634,7 @@ function chace1857() {
 // app/data/OldMapPins.geojson (Map: which old map; Name: what the spot is) and
 // placed in the editor, which hands its unsaved changes here as they happen.
 
-export const OLD_MAPS = ["Chace 1857", "Hurd 1892"];   // The Map values pins can have
+export const OLD_MAPS = ["Chace 1857", "Hurd 1892", "HSS Pin Map"];   // The Map values pins can have
 
 let pinFeatures = [];          // The pins' features
 let pinsVersion = 0;           // Goes up when they change (layers then fit again)
@@ -772,6 +825,22 @@ const basemapLayers = {
         }),
     "Chace Hampstead (1857)": chaceHampstead1857(),
     "Chace Rockingham County (1857)": chace1857(),
+    // A road survey map at the Hampstead Historical Society, cleaned up from
+    // a scan. Placed at first by Phillips Pond and Angle Pond only: its pins
+    // ("HSS Pin Map", without the year, so the pins stay its when the year is
+    // known) do the rest
+    "HSS Pin Map (18??)": new ImageTiles(new URL("../../assets/oldmaps/hss-pin-map/", import.meta.url).href + "{z}/{x}_{y}.webp", {
+        attribution: "Hampstead Historical Society",
+        place: { a: [2.2288008688813186, 2.6571231451392263], b: [-7938396.999291516, 5297987.313387968] },
+        size: [5580, 12984],
+        levels: 7,
+        minZoom: 10,
+        maxNativeZoom: 18,
+        bounds: L.latLngBounds([42.66, -71.38], [43.06, -70.80]),
+        pins: "HSS Pin Map",
+        keepRadius: 30000,
+        keepCount: 16
+    }),
     // --- Terrain ---
     "ArcGIS Terrain": getV2Basemap("arcgis/terrain"),
     "ArcGIS Hillshade (Light)": getV2Basemap("arcgis/hillshade/light"),
