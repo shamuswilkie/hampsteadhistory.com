@@ -88,6 +88,7 @@
 {"type":"Feature","properties":{"id":89,"Map":"HSS Pin Map","Name":"Newton"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.0493564605713,42.873133574992764],[-71.03416442871095,42.8694222423884]]]}},
 {"type":"Feature","properties":{"id":90,"Map":"HSS Pin Map","Name":"Amesbury & Dugwau"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.03060443927822,42.87645843899399],[-71.01297356960914,42.87419011770338]]]}},
 {"type":"Feature","properties":{"id":91,"Map":"HSS Pin Map","Name":"Newton & Whitehall"},"geometry":{"type":"MultiLineString","coordinates":[[[-70.99227905273439,42.86372900189695],[-70.97305297851564,42.86320997872077]]]}},
-{"type":"Feature","properties":{"id":92,"Map":"HSS Pin Map","Name":"Amesbury Meeting House"},"geometry":{"type":"MultiLineString","coordinates":[[[-70.9598994255066,42.850421757078465],[-70.93490123748781,42.84991835346971]]]}}
+{"type":"Feature","properties":{"id":92,"Map":"HSS Pin Map","Name":"Amesbury Meeting House"},"geometry":{"type":"MultiLineString","coordinates":[[[-70.9598994255066,42.850421757078465],[-70.93490123748781,42.84991835346971]]]}},
+{"type":"Feature","properties":{"id":93,"Map":"HSS Pin Map","Name":"Kingston town line"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.11636147488029,42.89386836396546],[-71.11284971237184,42.88885708427983]]]}}
 ]
 }
