@@ -643,7 +643,7 @@ let oldMapFitted = true;       // False: old maps drawn as their files place the
 
 function loadOldMapPins() {
     if (!pinsLoading) {
-        pinsLoading = fetch(new URL("../data/OldMapPins.geojson", import.meta.url))
+        pinsLoading = fetch(new URL("../data/OldMapPins.geojson", import.meta.url), { cache: "no-cache" })   // See fetchJSON (utils.js)
             .then(r => r.json())
             .then(fc => { if (!pinsVersion) { pinFeatures = fc.features || []; pinsVersion++; } })
             .catch(err => console.error("Old map pins couldn't be loaded", err));

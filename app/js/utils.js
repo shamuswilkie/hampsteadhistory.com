@@ -1,8 +1,11 @@
 // Small helpers shared by the other files
 
-// Fetch a JSON file and pass the data to callback
+// Fetch a JSON file and pass the data to callback. Checked with the server
+// every time ("no-cache": a quick "not changed" when it hasn't), since the
+// server doesn't say how long a copy may be kept and browsers would otherwise
+// guess, and keep showing old data after an update
 export function fetchJSON(url, callback) {
-    fetch(url)
+    fetch(url, { cache: "no-cache" })
         .then(response => response.json())
         .then(data => {
             callback(data);
