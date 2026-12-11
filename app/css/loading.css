@@ -57,3 +57,23 @@
 @keyframes loading-spin {
     to { transform: rotate(360deg); }
 }
+
+/* A data server not answering (loading.js serviceProblem); click to close */
+.service-notice {
+    position: fixed;
+    left: 50%;
+    bottom: 64px;
+    transform: translateX(-50%);
+    z-index: 1100;
+    max-width: min(90vw, 420px);
+    padding: 8px 12px;
+    background: #fff3cd;
+    color: #5c4300;
+    border: 1px solid #e0b84c;
+    border-radius: 4px;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
+    font: 13px/1.35 sans-serif;
+    text-align: center;
+    cursor: pointer;
+}
+.service-notice[hidden] { display: none; }

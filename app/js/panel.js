@@ -187,6 +187,13 @@ function setupToolsPanel() {
     legendEl = toolsPanel.querySelector("#wall-legend");
     blendRow = toolsPanel.querySelector('.control-row[data-group="blend"]');
 
+    // A layer whose server isn't answering (loading.js serviceProblem)
+    map.on("featureoff", function (e) {
+        if (e.group === "lidar") chooseLidar("OFF");
+        if (e.group === "parcels") chooseParcels("OFF");
+        if (e.group === "nhwalls" && toolsPanel.querySelector('[data-group="nhwalls"]')) chooseNhWalls("OFF");
+    });
+
     toolsPanel.addEventListener("click", function (e) {
         e.stopPropagation();
         const btn = e.target.closest("button");

@@ -10,9 +10,12 @@
 //     goes from a spot on the old map to the same spot today; see basemaps.js).
 //     The settings panel still controls which layers show.
 //   - Walls or plans under the mouse light up orange; click one to edit it.
-//     Drag its points to move them; drag a + between two points to add one;
-//     click a point (it turns red) and press Delete, or right-click it, to
-//     delete it. The + just past each end of a wall adds points to that end.
+//     Drag its points to move them; drag or click a dot between two points to
+//     add one; click a point (it turns red) and press Delete to delete it
+//     (or right-click it: walls get a menu with Delete point and Split, and
+//     right-clicking any wall sets its Status and Sparse). The + just past
+//     each end of a wall adds points to that end. Anything failing its checks
+//     is outlined in red.
 //     Points snap to points and edges of the walls and plans on show, and to
 //     the corners of today's tax parcels (parcels.js) when they're on; while
 //     dragging or drawing, the points of the wall or plan nearby show faintly.
@@ -36,7 +39,7 @@
 // on top.
 
 import { map } from "./map.js";
-import { setWallsData, wallsShown } from "./walls.js";
+import { setWallsData, wallsShown, getStoneDiameter } from "./walls.js";
 import { setPlansData, shownPlanIds, overridePlanChoice, setPlanHover } from "./plans.js";
 import { highlight, HIGHLIGHT } from "./highlight.js";
 import { nhWallAt, nhWallCardHtml } from "./nhwalls.js";
@@ -50,9 +53,10 @@ function splitList(value) {
     return String(value == null ? "" : value).split(",").map(s => s.trim()).filter(Boolean);
 }
 
-// Plan numbers: D-123, C-123, B-123, 123, (D-)123 (newer plans: D- shown on
-// the plan but not used in the Registry of Deeds search), D-123/4, 123B...
-const PLAN_NUMBER = /^(?:\(D-\)|[A-Z]-)?\d+(?:[A-Z]|[/-]\d+)?$/;
+// Plan numbers: D-123, C-123, B-123, 123, (D-)123, (C-)123, (B-)123 (the
+// letter shown on the plan but not used in the Registry of Deeds search),
+// D-123/4, 123B...
+const PLAN_NUMBER = /^(?:\([BCD]-\)|[A-Z]-)?\d+(?:[A-Z]|[/-]\d+)?$/;
 // Plans that aren't in the Registry of Deeds, such as NH DOT plans: NH:S-3187
 const OTHER_PLAN = /^NH:[A-Z0-9][A-Z0-9()/-]*$/;
 // Dates: M/YYYY, M/D/YYYY, or YYYY for old plans known only by year
@@ -63,7 +67,14 @@ function planNumberProblem(value, optional, also) {
     const items = splitList(value);
     if (!items.length) return optional ? "" : "Enter at least one plan number";
     const bad = items.filter(n => !PLAN_NUMBER.test(n) && !OTHER_PLAN.test(n) && !(also || []).includes(n));
-    if (bad.length) return `Not a plan number: ${bad.join(", ")} (e.g. D-12345, C-123, 1038, (D-)41017, NH:S-3187; separate with commas)`;
+    if (bad.length) return `Not a plan number: ${bad.join(", ")} (e.g. D-12345, C-123, 1038, (D-)41017, (B-)43772, NH:S-3187; separate with commas)`;
+    const seen = new Set(), twice = [];
+    items.forEach(function (n) {
+        const k = n.toUpperCase();
+        if (seen.has(k) && !twice.includes(n)) twice.push(n);
+        seen.add(k);
+    });
+    if (twice.length) return `Listed more than once: ${twice.join(", ")} (each plan number once)`;
     return "";
 }
 
@@ -191,12 +202,11 @@ const LAYERS = {
         label: "Old map pins", one: "pin", file: "OldMapPins.geojson", shape: "Line",
         twoPoints: true,      // Drawing stops at the second point; no + at the ends
         keepEdited: true,     // The map gets the one being edited too (the old map refits as it moves)
-        fields: [
-            { key: "Map", label: "Old map", type: "select", options: OLD_MAPS },
+        fields: [   // Map: the old map chosen at the top of the panel
             { key: "Name", label: "What the spot is", type: "text", hint: "e.g. Wash Pond outlet, Main St and Emerson Ave, AHP corner" }
         ],
         order: ["id", "Map", "Name"],
-        blank: { Map: OLD_MAPS[0], Name: "" },
+        blank: { Map: OLD_MAPS[0], Name: "" },   // Map set to the one chosen (newBlank)
         check: function (p, f) {
             const problems = {};
             if (!OLD_MAPS.includes(p.Map)) problems.Map = "Choose the old map";
@@ -206,12 +216,19 @@ const LAYERS = {
             return problems;
         },
         name: function (p) { return `Pin ${p.id}` + (p.Name ? ` · ${p.Name}` : ""); },
-        show: setOldMapPins,
+        // The map gets all of them (each old map is bent by its own); only the
+        // chosen map's are drawn and editable
+        show: function (fc, hide) {
+            const layer = data.pins;
+            const all = layer ? layer.features.filter(f => !layer.removed.has(f.properties.id)) : fc.features;
+            setOldMapPins(Object.assign({}, fc, { features: all }), hide, pinMap);
+        },
         style: { color: "#FF6D00", weight: 3, opacity: 1 }
     }
 };
 
 const LAYER_KEY = "hampsteadHistory.edit.layer";
+const PIN_MAP_KEY = "hampsteadHistory.edit.pinMap";   // The old map whose pins are being edited
 const EDITS_KEY = "hampsteadHistory.edits.";   // + layer: unsaved changes
 
 // ---------- State ----------
@@ -225,6 +242,7 @@ let drawing = null;       // "new" or "extend" while drawing
 let extendTarget = null;  // { part, atStart } while adding points to an end of a wall
 let pickedVertex = null;  // The point clicked (red), for the Delete key
 let dragging = false;     // A point is being dragged
+let pendingNew = {};      // Details chosen (right-click menu) for the wall being drawn
 let dataDir = null;       // The website folder's app/data (File System Access)
 let rootDir = null;       // The folder chosen
 let photosDir = null;     // The website's top folder (holds assets/images), if that's the one chosen
@@ -289,7 +307,10 @@ panel.innerHTML = `
         <button type="button" class="edit-icon" data-act="new"></button>
     </div>
     <div class="edit-hint"></div>
-    <label class="edit-row edit-fitted" hidden><input type="checkbox" class="edit-fitted-box"> Show fitted (the old map bent to fit the pins)</label>
+    <div class="edit-row edit-fitted" hidden>
+        <label class="edit-pin-map-label">Old map: <select class="edit-pin-map">${OLD_MAPS.map(m => `<option>${esc(m)}</option>`).join("")}</select></label>
+        <label><input type="checkbox" class="edit-fitted-box"> Show fitted (bent to fit the pins)</label>
+    </div>
     <div class="edit-selected" hidden>
         <div class="edit-selected-head">
             <span class="edit-title"></span>
@@ -316,6 +337,7 @@ panel.innerHTML = `
         <summary></summary>
         <ol></ol>
     </details>
+    <div class="edit-version">Version ${new URL(import.meta.url).searchParams.get("v") || "?"}</div>
 `;
 document.body.appendChild(panel);
 L.DomEvent.disableClickPropagation(panel);
@@ -337,15 +359,18 @@ function setNote(text, warn) {
 
 function defaultHint() {
     const cfg = LAYERS[active];
+    if (pinsLocked()) return "Show fitted is on: the pins can only be looked at. Untick it to add, change or delete pins.";
     if (active === "pins") {
         return selected
             ? "Drag either end to move it: the first end is the spot on the old map, the second the same spot today. Tick \"Show fitted\" to see the old map bent to fit."
-            : "Pins bend an old map to fit today's: each goes from a spot on the old map to the same spot today. With \"Show fitted\" off, the old map shows where its file puts it: overlay it (basemap list, Overlay) on an aerial or topo, then + and click the spot on the old map, then the same spot today. Click a pin to change it.";
+            : "Pins bend an old map to fit today's: each goes from a spot on the old map to the same spot today. Choose the old map below (and show it from the basemap list, overlaid on an aerial or topo). With \"Show fitted\" off, it shows where its source puts it: + then click the spot on the old map, then the same spot today. Click a pin to change it.";
     }
     if (!isLayerShown(active)) return `${cfg.label} are turned off in the settings panel: turn them on to edit them.`;
     if (selected && LAYERS[selected.key].shape === "Point") return "Drag the marker to move it (it snaps to nearby walls, plans and markers). Typing its GPS position moves it there.";
     return selected
-        ? "Drag a point to move it; drag a + to add one; click a point and press Delete (or right-click it) to delete it." +
+        ? (selected.key === "walls"
+            ? "Drag a point to move it; drag or click a dot between points to add one; click a point and press Delete to delete it. Right-click a point for Delete point or Split; right-click any wall for its Status and Sparse."
+            : "Drag a point to move it; drag or click a dot between points to add one; click a point and press Delete (or right-click it) to delete it.") +
           (LAYERS[selected.key].shape === "Line" ? " The + past each end adds points to that end." : "") + " Points snap to nearby walls and plans (and parcel corners, with Parcels on)."
         : `Click a ${cfg.one} to edit it, or + (beside ${cfg.label}) to draw a new one.`;
 }
@@ -356,7 +381,8 @@ function refreshPanel() {
     const newBtn = $('[data-act="new"]');
     newBtn.innerHTML = drawing === "new" ? ICONS.cancel : ICONS.plus;
     newBtn.title = drawing === "new" ? "Cancel the new " + cfg.one + " (Esc)" : "New " + cfg.one;
-    newBtn.disabled = !data[active] || (!!drawing && drawing !== "new");
+    newBtn.disabled = !data[active] || (!!drawing && drawing !== "new") || pinsLocked();
+    if (pinsLocked()) newBtn.title = "Untick Show fitted to add pins";
 
     // The one being edited: its name, buttons and form
     $(".edit-selected").hidden = !selected;
@@ -378,7 +404,7 @@ function refreshPanel() {
     $('[data-act="save"]').disabled = !n;
     $('[data-act="discard"]').disabled = !n;
 
-    $(".edit-folder-name").textContent = dataDir ? `Folder: ${rootDir.name}${photosDir ? "" : " (choose the top website folder for photos)"}` : "No folder chosen (saving needs one)";
+    $(".edit-folder-name").innerHTML = dataDir ? `<b>Folder:</b> ${esc(rootDir.name)}${photosDir ? "" : " (choose the top website folder for photos)"}` : "No folder chosen (saving needs one)";
     $('[data-act="folder"]').textContent = dataDir ? "Change…" : (savedHandle ? "Reconnect folder" : "Choose folder…");
     $('[data-act="folder"]').hidden = !("showDirectoryPicker" in window);
     if (!("showDirectoryPicker" in window)) $(".edit-folder-name").textContent = "This browser can't save to a folder: Save downloads the files instead (Chrome or Edge can save in place).";
@@ -481,6 +507,7 @@ function changed(key) {
     storeEdits(key);
     bboxCache.delete(key);
     refreshPanel();
+    scheduleProblems();
 }
 
 // ---------- Drawing the layers ----------
@@ -495,6 +522,7 @@ function redraw(key) {
         : f => !layer.removed.has(f.properties.id) && f.properties.id !== hide;
     LAYERS[key].show(Object.assign({}, layer.fc, { features: layer.features.filter(keep) }), hide);
     scheduleSnapTargets();
+    scheduleProblems();
 }
 
 function isLayerShown(key) {
@@ -508,7 +536,10 @@ function isLayerShown(key) {
 function shownIds(key) {
     if (key === "walls") return wallsShown() ? null : new Set();
     if (key === "markers") return markersShown() ? null : new Set();
-    if (key === "pins") return active === "pins" ? null : new Set();
+    if (key === "pins") {
+        if (active !== "pins" || !data.pins) return new Set();
+        return new Set(data.pins.features.filter(f => f.properties.Map === pinMap).map(f => f.properties.id));
+    }
     return shownPlanIds();
 }
 
@@ -620,11 +651,24 @@ function featureAt(key, latlng, options) {
 
 let lastDrag = 0;   // When a point was last dragged: the click that ends a drag isn't a pick
 
+// Where the mouse button went down: a drag that starts in the panel (e.g.
+// selecting text in a field) and lets go over the map isn't a click on the map
+let downInPanel = false;
+document.addEventListener("pointerdown", function (e) {
+    downInPanel = !!(e.target.closest && e.target.closest(".edit-panel, .leaflet-control, .edit-menu"));
+    // Selecting text in a field: the field keeps the mouse until it's let go,
+    // wherever it goes (off either side of the panel), so nothing else reacts
+    if (e.button === 0 && e.target.matches && e.target.matches(".edit-panel input[type=text], .edit-panel textarea")) {
+        try { e.target.setPointerCapture(e.pointerId); } catch (err) { /* Not supported: fine */ }
+    }
+}, true);
+
 function onPick(latlng, target) {
-    if (drawing || Date.now() - lastDrag < 400) return;
+    if (drawing || downInPanel || Date.now() - lastDrag < 400) return;
     // Clicks on the points of the one being edited are Geoman's
     if (target && target.closest && target.closest(".marker-icon, .edit-panel, .edit-end-plus")) return;
     pickVertex(null);
+    if (pinsLocked()) return;
     if (!isLayerShown(active) && !selected) return;
     const id = featureAt(active, latlng);
     if (id === null) finish();
@@ -641,10 +685,15 @@ setPlanHover(false);   // The editor does its own highlighting
 
 const EDIT_OPTIONS = { snappable: true, snapDistance: 15, allowSelfIntersection: true, removeVertexOn: "contextmenu" };
 // Pins keep their two points: no + between them for adding more
-const editOptions = key => LAYERS[key].twoPoints ? Object.assign({ hideMiddleMarkers: true }, EDIT_OPTIONS) : EDIT_OPTIONS;
+// Walls: right-click opens the editor's menu (Delete point, Split, Status…), so
+// Geoman's own right-click removal is moved to an event that never happens
+const editOptions = key => LAYERS[key].twoPoints ? Object.assign({ hideMiddleMarkers: true }, EDIT_OPTIONS)
+    : key === "walls" ? Object.assign({}, EDIT_OPTIONS, { removeVertexOn: "editNeverRemove" })
+    : EDIT_OPTIONS;
 
 // keepHistory: the same one again (after Undo, or adding points), keeping its Undo steps
 function select(key, id, zoom, keepHistory) {
+    if (key === "pins" && pinsLocked()) return;
     const history = keepHistory && selected && selected.key === key && selected.id === id ? selected.history : null;
     finish();
     const cfg = LAYERS[key];
@@ -776,15 +825,12 @@ function deletePickedVertex() {
     selected.layer.pm._removeMarker({ target: marker });   // As right-click does
 }
 
-// Geoman's in-between points become a + lined up with their side
+// Geoman's in-between points: small dots (edit.css), with what they do
 function decorateMiddles() {
     if (!selected || !selected.layer.pm._markerGroup) return;
     selected.layer.pm._markerGroup.eachLayer(function (m) {
         if (!m.leftM || !m.rightM || !m._icon || !m._icon.classList.contains("marker-icon-middle")) return;
-        const a = map.latLngToLayerPoint(m.leftM.getLatLng()), b = map.latLngToLayerPoint(m.rightM.getLatLng());
-        const angle = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
-        m._icon.innerHTML = `<span class="edit-plus" style="transform: rotate(${angle.toFixed(1)}deg)"></span>`;
-        m._icon.title = "Drag to add a point";
+        m._icon.title = "Drag to add point. Click to add point here.";
     });
 }
 
@@ -1014,7 +1060,7 @@ map.on("mousemove", function (e) {
     moveFrame = requestAnimationFrame(function () {
         moveFrame = null;
         if (drawing) showGhosts(moveLatLng);
-        else showHover(moveLatLng);
+        else if (!pinsLocked()) showHover(moveLatLng);
     });
 });
 map.on("mouseout", function () { clearHover(); if (!drawing) clearGhosts(); });
@@ -1284,7 +1330,9 @@ function isNew(key, id) {
 let pinTooltips = false;   // Geoman's tooltips are set for drawing a pin
 
 function startDrawing(mode) {
+    if (pinsLocked()) return;
     const cfg = LAYERS[active];
+    if (mode === "new") pendingNew = {};
     if (mode === "new") finish();
     // Its points would catch the clicks meant for the new line; it can still be snapped to
     if (mode !== "new" && selected) { pickVertex(null); selected.layer.pm.disable(); }
@@ -1351,9 +1399,10 @@ map.on("pm:create", function (e) {
         const id = nextId(active);
         const f = {
             type: "Feature",
-            properties: Object.assign({ id: id }, LAYERS[active].blank),
+            properties: Object.assign({ id: id }, LAYERS[active].blank, active === "pins" ? { Map: pinMap } : null, pendingNew),
             geometry: toMulti(geometry)
         };
+        pendingNew = {};
         data[active].features.push(f);
         data[active].byId.set(id, f);
         changed(active);
@@ -1471,6 +1520,203 @@ $(".edit-check ol").addEventListener("click", function (e) {
     e.preventDefault();
     select(active, Number(link.dataset.id), true);
 });
+
+// ---------- Problems in red ----------
+// Everything on show that fails its checks gets a red outline, so it's easy to
+// find (the one being edited shows its problems in the form instead)
+
+map.createPane("problems").style.zIndex = 460;   // Moved just above the layer being edited (drawProblems)
+map.getPane("problems").style.pointerEvents = "none";
+const problemsLayer = L.layerGroup().addTo(map);
+const problemsRenderer = L.canvas({ pane: "problems", padding: 0.3 });
+let problemsFrame = null;
+
+function scheduleProblems() {
+    if (problemsFrame) return;
+    problemsFrame = requestAnimationFrame(function () { problemsFrame = null; drawProblems(); });
+}
+
+function drawProblems() {
+    problemsLayer.clearLayers();
+    const look = { renderer: problemsRenderer, pane: "problems", interactive: false, pmIgnore: true, snapIgnore: true, color: "#E53935" };
+    // Just above the layer being edited, so other layers stay on top
+    map.getPane("problems").style.zIndex = { plans: 436, walls: 452, markers: 461, pins: 581 }[active] || 460;
+    [active].forEach(function (key) {   // Just the layer being edited
+        const layer = data[key];
+        if (!layer || !isLayerShown(key)) return;
+        const shown = shownIds(key);
+        layer.features.forEach(function (f) {
+            const id = f.properties.id;
+            if (layer.removed.has(id) || (shown && !shown.has(id)) || (selected && selected.key === key && selected.id === id)) return;
+            if (!problemsOf(key, f).length) return;
+            const shape = LAYERS[key].shape;
+            if (shape === "Point") {
+                eachPoint(f.geometry, c => L.circleMarker([c[1], c[0]], Object.assign({ radius: 9, weight: 2.5, fill: true, fillColor: "#FF8A80", fillOpacity: 0.85 }, look)).addTo(problemsLayer));
+            } else if (shape === "Polygon") {
+                // Shaded see-through red inside, red edge
+                const polys = f.geometry.coordinates.map(poly => poly.map(r => r.map(c => [c[1], c[0]])));
+                L.polygon(polys, Object.assign({ weight: 2.5, opacity: 1, fill: true, fillColor: "#E53935", fillOpacity: 0.3 }, look)).addTo(problemsLayer);
+            } else {
+                // Its stones (as walls.js draws them) in light red with red edges
+                const d = getStoneDiameter();
+                const dots = { dashArray: `0, ${f.properties.Sparse === true ? d * 1.5 : d}`, lineCap: "round", opacity: 1 };
+                rings(f.geometry).forEach(function (r) {
+                    const ll = r.map(c => [c[1], c[0]]);
+                    L.polyline(ll, Object.assign({ weight: d + Math.max(2, d * 0.35) }, look, dots)).addTo(problemsLayer);
+                    L.polyline(ll, Object.assign({ weight: Math.max(1, d - Math.max(1, d * 0.2)) }, look, dots, { color: "#FF9E99" })).addTo(problemsLayer);
+                });
+            }
+        });
+    });
+}
+map.on("wallschange planschange markerschange zoomend", scheduleProblems);   // Stones change size with the zoom
+
+// ---------- Right-click menu (walls) ----------
+// On the wall being edited: Delete point (on a point), Split here. On any wall,
+// or anywhere for the wall being edited or drawn: its Status and Sparse.
+
+const menu = document.createElement("div");
+menu.className = "edit-menu";
+menu.hidden = true;
+menu.setAttribute("role", "menu");
+document.body.appendChild(menu);
+let menuActions = [];
+
+function closeMenu() { menu.hidden = true; menuActions = []; }
+
+function openMenu(x, y, items) {
+    menuActions = [];
+    menu.innerHTML = items.map(function (item) {
+        if (item === "-") return `<div class="edit-menu-line"></div>`;
+        if (item.heading) return `<div class="edit-menu-heading">${esc(item.heading)}</div>`;
+        menuActions.push(item.run);
+        return `<button type="button" role="menuitem" data-i="${menuActions.length - 1}"${item.disabled ? " disabled" : ""}>` +
+            `<span class="edit-menu-check">${item.checked ? "✓" : ""}</span>${esc(item.label)}</button>`;
+    }).join("");
+    menu.hidden = false;
+    // On the screen, next to the mouse
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.min(x, window.innerWidth - w - 4) + "px";
+    menu.style.top = Math.min(y, window.innerHeight - h - 4) + "px";
+}
+
+menu.addEventListener("click", function (e) {
+    const btn = e.target.closest("button[data-i]");
+    if (!btn) return;
+    const run = menuActions[Number(btn.dataset.i)];
+    closeMenu();
+    if (run) run();
+});
+document.addEventListener("pointerdown", function (e) { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); }, true);
+map.on("movestart zoomstart", closeMenu);
+
+// The point of the wall being edited that was right-clicked, if any
+function vertexAt(target) {
+    const icon = target && target.closest && target.closest(".marker-icon:not(.marker-icon-middle)");
+    if (!icon || !selected || !selected.layer.pm._markers) return null;
+    return selected.layer.pm._markers.flat(Infinity).find(m => m && m._icon === icon) || null;
+}
+
+// Set a wall's Status or Sparse (the one being edited, another, or the one being drawn)
+function setWallDetail(id, field, value) {
+    if (id === "new") { pendingNew[field] = value; setNote(`The new wall will be ${field === "Sparse" ? (value ? "sparse" : "not sparse") : value}.`); return; }
+    const f = data.walls.byId.get(id);
+    if (!f) return;
+    f.properties[field] = value;
+    changed("walls");
+    if (selected && selected.key === "walls" && selected.id === id) renderForm();
+    else redraw("walls");
+    setNote(`Wall ${id}: ${field === "Sparse" ? (value ? "sparse" : "not sparse") : value}.`);
+}
+
+// Split the wall being edited at a point: two walls with the same details
+function splitWall(latlng, atVertex) {
+    if (!selected || selected.key !== "walls") return;
+    const key = "walls", id = selected.id;
+    const f = data[key].byId.get(id);
+    const parts = f.geometry.coordinates;
+    const p = map.latLngToContainerPoint(latlng);
+    // The nearest point (atVertex) or side, over all parts
+    let best = null;
+    parts.forEach(function (line, pi) {
+        const pts = line.map(c => map.latLngToContainerPoint([c[1], c[0]]));
+        if (atVertex) {
+            pts.forEach(function (q, vi) {
+                const d = q.distanceTo(p);
+                if (!best || d < best.d) best = { d: d, part: pi, at: vi };
+            });
+        } else {
+            for (let i = 0; i < pts.length - 1; i++) {
+                const d = segmentDistance(p, pts[i], pts[i + 1]);
+                if (!best || d < best.d) best = { d: d, part: pi, seg: i };
+            }
+        }
+    });
+    if (!best) return;
+    const line = parts[best.part];
+    let first, second;
+    if (atVertex) {
+        if (best.at === 0 || best.at === line.length - 1) { setNote("That's an end: split at a point between the ends."); return; }
+        first = line.slice(0, best.at + 1);
+        second = line.slice(best.at);
+    } else {
+        // The spot on the side nearest the click
+        const a = line[best.seg], b = line[best.seg + 1];
+        const pa = map.latLngToContainerPoint([a[1], a[0]]), pb = map.latLngToContainerPoint([b[1], b[0]]);
+        const dx = pb.x - pa.x, dy = pb.y - pa.y, len2 = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((p.x - pa.x) * dx + (p.y - pa.y) * dy) / len2));
+        const c = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        first = line.slice(0, best.seg + 1).concat([c]);
+        second = [c].concat(line.slice(best.seg + 1));
+    }
+    finish();
+    f.geometry = { type: "MultiLineString", coordinates: parts.slice(0, best.part).concat([first]) };
+    const newId = nextId(key);
+    const g = {
+        type: "Feature",
+        properties: Object.assign(JSON.parse(JSON.stringify(f.properties)), { id: newId }),
+        geometry: { type: "MultiLineString", coordinates: [second].concat(parts.slice(best.part + 1)) }
+    };
+    data[key].features.push(g);
+    data[key].byId.set(newId, g);
+    changed(key);
+    select(key, id);
+    setNote(`Split wall ${id}: the other part is wall ${newId}, with the same details.`);
+}
+
+map.getContainer().addEventListener("contextmenu", function (e) {
+    if (active !== "walls" || !data.walls) return;
+    e.preventDefault();
+    e.stopPropagation();   // Not Geoman's (or the map's) own right-click
+    const latlng = map.mouseEventToLatLng(e);
+    const items = [];
+    const editingWall = selected && selected.key === "walls" && !drawing;
+    const vertex = editingWall ? vertexAt(e.target) : null;
+    const under = isLayerShown("walls") || editingWall ? featureAt("walls", latlng) : null;
+    if (vertex) {
+        items.push({ label: "Delete point", run: function () { selected.layer.pm._removeMarker({ target: vertex }); } });
+        items.push({ label: "Split", run: function () { splitWall(vertex.getLatLng(), true); } });
+    } else if (editingWall && under === selected.id) {
+        items.push({ label: "Delete point", disabled: true });
+        items.push({ label: "Split", run: function () { splitWall(latlng, false); } });
+    }
+    // Whose Status and Sparse: the wall under the mouse, else the one being edited or drawn
+    let id = under;
+    if (id === null && selected && selected.key === "walls") id = selected.id;
+    if (id === null && drawing === "new") id = "new";
+    if (id !== null) {
+        const p = id === "new" ? Object.assign({}, LAYERS.walls.blank, pendingNew) : data.walls.byId.get(id).properties;
+        if (items.length) items.push("-");
+        items.push({ heading: id === "new" ? "New wall" : `Wall ${id}` + (selected && selected.key === "walls" && selected.id === id ? " (editing)" : "") });
+        WALL_STATUSES.forEach(function (status) {
+            items.push({ label: status, checked: p.STATUS === status, run: function () { setWallDetail(id, "STATUS", status); } });
+        });
+        items.push("-");
+        items.push({ label: "Sparse", checked: p.Sparse === true, run: function () { setWallDetail(id, "Sparse", !(p.Sparse === true)); } });
+    }
+    if (items.length) openMenu(e.clientX, e.clientY, items);
+    else closeMenu();
+}, true);
 
 // ---------- Snapping ----------
 // Geoman snaps to every layer on the map unless told not to, which is slow
@@ -1783,6 +2029,7 @@ function setActive(key) {
     document.body.classList.toggle("editing-walls", key === "walls");
     showPins(key === "pins");
     writeLocal(LAYER_KEY, key);
+    scheduleProblems();
     refreshPanel();
 }
 
@@ -1795,7 +2042,33 @@ function showPins(on) {
     setOldMapFitted(!on || $(".edit-fitted-box").checked);
     if (data.pins) redraw("pins");
 }
-$(".edit-fitted-box").addEventListener("change", function () { showPins(active === "pins"); });
+// Show fitted: the pins are only for looking at (their old-map ends are drawn
+// where the unfitted map puts them, so edits would go to the wrong spots)
+function pinsLocked() {
+    return active === "pins" && $(".edit-fitted-box").checked;
+}
+$(".edit-fitted-box").addEventListener("change", function () {
+    if (pinsLocked()) {
+        if (drawing) stopDrawing();
+        if (selected && selected.key === "pins") finish();
+        clearHover();
+    }
+    showPins(active === "pins");
+    if (!drawing) setHint(defaultHint());
+    refreshPanel();
+});
+
+// The old map whose pins are shown and edited (pins of the others stay put)
+let pinMap = readLocal(PIN_MAP_KEY) || OLD_MAPS[0];
+if (!OLD_MAPS.includes(pinMap)) pinMap = OLD_MAPS[0];
+$(".edit-pin-map").value = pinMap;
+$(".edit-pin-map").addEventListener("change", function () {
+    finish();
+    pinMap = this.value;
+    writeLocal(PIN_MAP_KEY, pinMap);
+    if (data.pins) redraw("pins");
+    refreshPanel();
+});
 
 panel.addEventListener("click", function (e) {
     const btn = e.target.closest("button[data-act]");
@@ -1813,6 +2086,7 @@ panel.addEventListener("click", function (e) {
 });
 
 document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !menu.hidden) { closeMenu(); return; }
     if (e.target.closest("input, select, textarea")) return;
     if (e.key === "Escape") {
         if (drawing) stopDrawing();

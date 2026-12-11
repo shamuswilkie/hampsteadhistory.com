@@ -19,6 +19,8 @@
 // (parcelCornersIn). The Parcels buttons are in panel.js.
 
 import { map } from "./map.js";
+import { isMapDark } from "./lidar.js";
+import { serviceProblem, fetchWithin } from "./loading.js";
 import { saved, saveSettings } from "./settings.js";
 import { preset } from "./presets.js";
 import { registerPick, pickClick, pickingOn } from "./pick.js";
@@ -100,10 +102,10 @@ const outlinePane = map.createPane("parcelOutlines");
 outlinePane.style.zIndex = 426;
 outlinePane.style.pointerEvents = "none";
 
-const HAMPSTEAD_LINE = { color: "#B8860B", width: 1.3 };   // Dark gold
-const OTHERS_LINE    = { color: "#F5CF5B", width: 1.2 };   // Light gold
-const MATCH_LINE     = { color: HIGHLIGHT.match.edge, width: 2.5 };   // Search matches: green, as everywhere
-const GHOST_LINE     = { color: "#A0A0A0", width: 1 };     // The rest, grayed
+const HAMPSTEAD_LINE = { color: "#B8860B", width: 2.6 };   // Dark gold
+const OTHERS_LINE    = { color: "#F5CF5B", width: 2.4 };   // Light gold
+const MATCH_LINE     = { color: HIGHLIGHT.match.edge, width: 4 };   // Search matches: green, as everywhere
+const GHOST_LINE     = { color: "#A0A0A0", width: 2 };     // The rest, grayed
 
 // Above the LiDAR (420), below the plans (430)
 const layer = canvasLayer("parcels", 425, function (ctx, view) {
@@ -126,13 +128,20 @@ const layer = canvasLayer("parcels", 425, function (ctx, view) {
         else if (state === "other" && how === "ghost") groups.ghost.push(entry);
         else groups[entry.hampstead ? "hampstead" : "others"].push(entry);
     });
-    [[groups.others, OTHERS_LINE], [groups.hampstead, HAMPSTEAD_LINE], [groups.ghost, GHOST_LINE], [groups.match, MATCH_LINE]]
+    // Full width zoomed in (17 and up), halving with each zoom level out, down to 40%
+    const thick = Math.max(0.4, Math.min(1, Math.pow(2, map.getZoom() - 17)));
+    // On a dark map (dark basemap or strong LiDAR, as for Mono walls) the
+    // golds swap: Hampstead light, the other towns dark
+    const dark = isMapDark();
+    const hampsteadLine = dark ? { color: OTHERS_LINE.color, width: HAMPSTEAD_LINE.width } : HAMPSTEAD_LINE;
+    const othersLine = dark ? { color: HAMPSTEAD_LINE.color, width: OTHERS_LINE.width } : OTHERS_LINE;
+    [[groups.others, othersLine], [groups.hampstead, hampsteadLine], [groups.ghost, GHOST_LINE], [groups.match, MATCH_LINE]]
         .forEach(function ([list, line]) {
             if (!list.length) return;
             ctx.beginPath();
             list.forEach(entry => entry.polys.forEach(rings => rings.forEach(flat => tracePath(ctx, flat, view.scale, view.origin))));
             ctx.strokeStyle = line.color;
-            ctx.lineWidth = line.width;
+            ctx.lineWidth = line.width * thick;
             ctx.stroke();
         });
 });
@@ -181,9 +190,23 @@ function queryUrl(params) {
 }
 
 // Every page of a query, as each one arrives
+// Stops the loads in progress when parcels are turned off (setParcels)
+let stopLoads = new AbortController();
+
 async function fetchPages(params, onPage) {
+    const cancel = stopLoads.signal;
+    try {
+        await fetchAllPages(params, onPage, cancel);
+    } catch (err) {
+        if (cancel.aborted) err.stopped = true;   // Turned off: not a server problem
+        throw err;
+    }
+}
+
+async function fetchAllPages(params, onPage, cancel) {
     for (let offset = 0; ; offset += PAGE) {
-        const response = await fetch(queryUrl(Object.assign({ resultOffset: String(offset) }, params)));
+        if (cancel.aborted) throw new DOMException("Stopped", "AbortError");
+        const response = await fetchWithin(queryUrl(Object.assign({ resultOffset: String(offset) }, params)), 30, cancel);
         if (!response.ok) throw new Error("Parcels: " + response.status);
         const data = await response.json();
         if (data.error) throw new Error("Parcels: " + (data.error.message || "error"));
@@ -193,14 +216,18 @@ async function fetchPages(params, onPage) {
     }
 }
 
-let hampsteadLoad = null;   // Started once
+let hampsteadLoad = null;   // Started once (again if stopped or failed)
+let hampsteadDone = false;  // All of Hampstead's parcels are in
 
 function loadHampstead() {
     if (hampsteadLoad) return;
-    hampsteadLoad = fetchPages({ where: "town='HAMPSTEAD'" }, f => addFeatures(f, true))
+    const load = hampsteadLoad = fetchPages({ where: "town='HAMPSTEAD'" }, f => addFeatures(f, true))
+        .then(function () { hampsteadDone = true; })
         .catch(function (err) {
+            if (hampsteadLoad === load) hampsteadLoad = null;
+            if (err.stopped) return;
             console.error(err);
-            hampsteadLoad = null;   // Try again next time they're turned on
+            serviceProblem("NH GRANIT", "parcels");   // Try again next time they're turned on
         });
 }
 
@@ -241,7 +268,7 @@ function loadCell([ix, iy]) {
         spatialRel: "esriSpatialRelIntersects"
     }, f => addFeatures(f, false))
         .then(() => loadedCells.add(key))
-        .catch(err => console.error(err))   // Not marked loaded: tried again next time it's in view
+        .catch(err => { if (!err.stopped) { console.error(err); serviceProblem("NH GRANIT", "parcels"); } })   // Not marked loaded: tried again next time it's in view
         .finally(function () {
             loadingCells.delete(key);
             if (othersCount > MAX_OTHERS) trimOthers();
@@ -360,8 +387,8 @@ const previewCard = makeCard("preview");
 const dockedCard = makeCard("pinned");
 dockedCard.setAttribute("role", "status");
 
-const hoverStyle  = Object.assign({ weight: 3, opacity: 1, interactive: false }, highlight("hover", false));
-const chosenStyle = Object.assign({ weight: 3, opacity: 1, interactive: false }, highlight("chosen", false));
+const hoverStyle  = Object.assign({ weight: 4.5, opacity: 1, interactive: false }, highlight("hover", false));
+const chosenStyle = Object.assign({ weight: 4.5, opacity: 1, interactive: false }, highlight("chosen", false));
 const outlineLayer = L.layerGroup().addTo(map);   // The one under the mouse, and the chosen one
 
 let hovered = null, chosen = null;
@@ -500,6 +527,10 @@ map.on("zoomend", function () {
 export function setParcels(val) {
     mode = choice(val) || "OFF";
     if (mode === "OFF") {
+        stopLoads.abort();                  // Loads in progress stop (and their "Loading…")
+        stopLoads = new AbortController();
+        queue.length = 0;
+        if (!hampsteadDone) hampsteadLoad = null;   // Load them again next time
         setHovered(null);
         unchoose();
     } else {
@@ -513,3 +544,6 @@ export function setParcels(val) {
     map.fire("parcelschange");
     saveSettings({ parcels: mode });
 }
+
+// Map turned dark or light: the golds swap
+map.on("mapdarkchange", function () { if (mode !== "OFF") map.fire("overlaysredraw"); });

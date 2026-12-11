@@ -12,6 +12,7 @@
 // Mapper does.
 
 import { map } from "./map.js";
+import { serviceProblem, fetchWithin } from "./loading.js";
 import { saved, saveSettings } from "./settings.js";
 import { presetName } from "./presets.js";
 import { canvasLayer, worldX, worldY, latOf, flatten, unflatten, tracePath } from "./canvaslayer.js";
@@ -120,7 +121,7 @@ async function loadCell([ix, iy]) {
                 orderByFields: "OBJECTID", resultOffset: String(offset), resultRecordCount: String(PAGE),
                 f: "geojson"
             });
-            const data = await fetch(SERVICE + "?" + params).then(r => r.json());
+            const data = await fetchWithin(SERVICE + "?" + params, 30).then(r => r.json());
             if (data.error) throw new Error("NH Walls: " + (data.error.message || "error"));
             const features = data.features || [];
             addFeatures(features);
@@ -129,6 +130,7 @@ async function loadCell([ix, iy]) {
         loadedCells.add(key);
     } catch (err) {
         console.error(err);   // Not marked loaded: tried again next time it's in view
+        serviceProblem("NH GRANIT", "nhwalls");
     }
     loadingCells.delete(key);
     if (walls.size > MAX_WALLS) trim();

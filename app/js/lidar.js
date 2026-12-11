@@ -48,6 +48,18 @@ export function isMapDark() {
     return isDarkBasemap() || (isLidarOn() && opacity > 70);
 }
 
+// "mapdarkchange" ({ dark }) fires on the map whenever isMapDark() flips, for
+// anything that swaps colors on dark maps (parcels; walls and plans use the
+// test directly)
+let lastDark = null;
+function checkDark() {
+    const dark = isMapDark();
+    if (dark === lastDark) return;
+    lastDark = dark;
+    map.fire("mapdarkchange", { dark });
+}
+map.on("baselayerchange lidarchange", checkDark);
+
 // LiDAR: "NW", "NE", "MULTI" or "OFF"
 export function setLidar(val) {
     if (activeLidar) {

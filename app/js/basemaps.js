@@ -181,6 +181,16 @@ const GeoTiffTiles = L.GridLayer.extend({
         return this._file;
     },
 
+    // Waiting on the server (vs. working out the drawing): loading.js tells
+    // a slow server from a slow fit by this
+    _fetchWait: function (promise) {
+        this._fetching = (this._fetching || 0) + 1;
+        return promise.finally(() => { this._fetching--; });
+    },
+    isFetching: function () {
+        return (this._fetching || 0) > 0;
+    },
+
     createTile: function (coords, done) {
         const tile = document.createElement("canvas");
         tile.width = tile.height = this.getTileSize().x;
@@ -189,7 +199,7 @@ const GeoTiffTiles = L.GridLayer.extend({
     },
 
     _draw: async function (coords, tile) {
-        const file = await this._open();
+        const file = await this._fetchWait(this._open());
         const level = this.options.maxNativeZoom - coords.z;   // 0: the file's full size
         const image = file.images[level];
         if (!image) return;
@@ -217,10 +227,10 @@ const GeoTiffTiles = L.GridLayer.extend({
                      Math.min(image.getWidth(), Math.ceil(maxX) + 1), Math.min(image.getHeight(), Math.ceil(maxY) + 1)];
         const w = win[2] - win[0], h = win[3] - win[1];
         if (w <= 0 || h <= 0) return;
-        const [rgb, mask] = await Promise.all([
+        const [rgb, mask] = await this._fetchWait(Promise.all([
             image.readRGB({ window: win, interleave: true }),
             file.masks[level] ? file.masks[level].readRasters({ window: win, interleave: true }) : null
-        ]);
+        ]));
         const pixels = new ImageData(size, size);
         const out = pixels.data;
         for (let y = 0; y < size; y++) {
@@ -334,6 +344,189 @@ function fitWarp({ points, keepRadius, keepCount }) {
     };
 }
 
+// ---------- Bent old maps from other sources ----------
+// Both use GeoTiffTiles' _source (the ground spot to its place on the old map,
+// bent by the map's pins) and draw each tile point by point the same way:
+// where each point comes from, on a grid every STEP pixels, in between
+// interpolated.
+
+const STEP = 32;
+
+// The grid: for each grid point, toPixel(old-map web metres) gives [x, y] in
+// the source's own pixels
+function sourceGrid(layer, coords, size, toPixel) {
+    const tileMetres = 2 * WORLD_HALF / Math.pow(2, coords.z);
+    const tileLeft = -WORLD_HALF + coords.x * tileMetres, tileTop = WORLD_HALF - coords.y * tileMetres;
+    const n = size / STEP + 1;
+    const from = new Float64Array(n * n * 2);
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let j = 0; j < n; j++) {
+        for (let i = 0; i < n; i++) {
+            const m = layer._source(tileLeft + i * STEP * tileMetres / size, tileTop - j * STEP * tileMetres / size);
+            const [fx, fy] = toPixel(m[0], m[1]);
+            from[(j * n + i) * 2] = fx;
+            from[(j * n + i) * 2 + 1] = fy;
+            minX = Math.min(minX, fx); maxX = Math.max(maxX, fx);
+            minY = Math.min(minY, fy); maxY = Math.max(maxY, fy);
+        }
+    }
+    return { from, n, minX, minY, maxX, maxY };
+}
+
+// Fill a tile: sample(sx, sy, out, o) writes one pixel (RGBA) from source
+// pixel (sx, sy), or leaves it see-through
+function paintTile(tile, grid, sample) {
+    const size = tile.width, { from, n } = grid;
+    const pixels = new ImageData(size, size), out = pixels.data;
+    for (let y = 0; y < size; y++) {
+        const gj = Math.min(n - 2, Math.floor(y / STEP)), ty = (y - gj * STEP) / STEP;
+        for (let x = 0; x < size; x++) {
+            const gi = Math.min(n - 2, Math.floor(x / STEP)), tx = (x - gi * STEP) / STEP;
+            const a = (gj * n + gi) * 2, b = a + 2, c = a + n * 2, d = c + 2;
+            const fx = (from[a] * (1 - tx) + from[b] * tx) * (1 - ty) + (from[c] * (1 - tx) + from[d] * tx) * ty;
+            const fy = (from[a + 1] * (1 - tx) + from[b + 1] * tx) * (1 - ty) + (from[c + 1] * (1 - tx) + from[d + 1] * tx) * ty;
+            sample(Math.floor(fx), Math.floor(fy), out, (y * size + x) * 4);
+        }
+    }
+    tile.getContext("2d").putImageData(pixels, 0, 0);
+}
+
+// A photo of an old map: one image (with see-through edges), placed by a
+// cubic polynomial from the old map's own placement (web metres, in km from
+// `centre`) to the photo's pixels (`cu`, `cv`; `pixelScale` × that), less the
+// crop's corner. The photo is matched to a scanned copy of the same map, so
+// that map's pins (options.pins) bend it the same way.
+const PhotoTiles = GeoTiffTiles.extend({
+    _open: function () {
+        if (!this._file) {
+            this._file = (async () => {
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.src = this._fileUrl;
+                await img.decode();
+                const canvas = document.createElement("canvas");
+                canvas.width = img.naturalWidth;
+                canvas.height = img.naturalHeight;
+                const ctx = canvas.getContext("2d", { willReadFrequently: true });
+                ctx.drawImage(img, 0, 0);
+                const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                if (this.options.pins) await loadOldMapPins();
+                return { data, w: canvas.width, h: canvas.height };
+            })();
+            this._file.catch(() => { this._file = null; });
+        }
+        return this._file;
+    },
+
+    _draw: async function (coords, tile) {
+        const file = await this._fetchWait(this._open());
+        const o = this.options.photo;
+        const toPixel = (mx, my) => {
+            const x = (mx - o.centre[0]) / 1000, y = (my - o.centre[1]) / 1000;
+            const t = [1, x, y, x * x, x * y, y * y, x * x * x, x * x * y, x * y * y, y * y * y];
+            let u = 0, v = 0;
+            for (let i = 0; i < 10; i++) { u += t[i] * o.cu[i]; v += t[i] * o.cv[i]; }
+            return [u * o.pixelScale - o.crop[0], v * o.pixelScale - o.crop[1]];
+        };
+        const grid = sourceGrid(this, coords, tile.width, toPixel);
+        if (grid.maxX < 0 || grid.maxY < 0 || grid.minX >= file.w || grid.minY >= file.h) return;
+        const { data, w, h } = file;
+        paintTile(tile, grid, function (sx, sy, out, k) {
+            if (sx < 0 || sy < 0 || sx >= w || sy >= h) return;
+            const s = (sy * w + sx) * 4;
+            out[k] = data[s]; out[k + 1] = data[s + 1]; out[k + 2] = data[s + 2]; out[k + 3] = data[s + 3];
+        });
+    }
+});
+
+// An old map served as web map tiles (e.g. Old Maps Online), bent by its pins:
+// each tile is drawn from the source tiles it needs, at the matching detail.
+// options.sourceTileSize: the source's tile pixels (512: each covers what a
+// 256 tile one zoom level up would); options.sourceMinZoom / sourceMaxZoom:
+// the levels it serves.
+const WarpedTiles = GeoTiffTiles.extend({
+    _open: function () {
+        if (!this._file) this._file = this.options.pins ? loadOldMapPins().then(() => ({})) : Promise.resolve({});
+        return this._file;
+    },
+
+    _sourceTile: function (z, x, y) {
+        this._cache = this._cache || new Map();
+        const key = z + "/" + x + "/" + y;
+        if (!this._cache.has(key)) {
+            const url = this._fileUrl.replace("{z}", z).replace("{x}", x).replace("{y}", y);
+            // null: the server has no tile there (past the map's edge). A
+            // failed request is tried once more, then counts as an error
+            const get = async tries => {
+                try {
+                    const r = await fetch(url);
+                    if (r.status === 400 || r.status === 404 || r.status === 204) return null;
+                    if (!r.ok) throw new Error("HTTP " + r.status);
+                    return await createImageBitmap(await r.blob());
+                } catch (err) {
+                    if (!tries) throw err;
+                    await new Promise(wake => setTimeout(wake, 1500));
+                    return get(tries - 1);
+                }
+            };
+            const loaded = this._fetchWait(get(1));
+            loaded.catch(() => { if (this._cache.get(key) === loaded) this._cache.delete(key); });   // Ask again next time
+            this._cache.set(key, loaded);
+            if (this._cache.size > 120) this._cache.delete(this._cache.keys().next().value);   // Oldest out
+        }
+        return this._cache.get(key);
+    },
+
+    _draw: async function (coords, tile) {
+        await this._open();
+        const ts = this.options.sourceTileSize || 256;
+        // The source level whose detail matches this tile's
+        const z = Math.max(this.options.sourceMinZoom || 0, Math.min(this.options.sourceMaxZoom, coords.z - Math.log2(ts / 256)));
+        const world = ts * Math.pow(2, z);   // Source pixels across the world
+        const toPixel = (mx, my) => [(mx + WORLD_HALF) / (2 * WORLD_HALF) * world, (WORLD_HALF - my) / (2 * WORLD_HALF) * world];
+        const grid = sourceGrid(this, coords, tile.width, toPixel);
+        const x0 = Math.floor(grid.minX / ts), x1 = Math.floor(grid.maxX / ts);
+        const y0 = Math.floor(grid.minY / ts), y1 = Math.floor(grid.maxY / ts);
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) > 16) return;   // Bent too far out to draw (shouldn't happen)
+        const b = this.options.sourceBounds;   // Only ask for tiles the map covers
+        const wanted = [];
+        for (let ty = y0; ty <= y1; ty++) {
+            for (let tx = x0; tx <= x1; tx++) {
+                if (b) {
+                    const west = tx / Math.pow(2, z) * 360 - 180, east = (tx + 1) / Math.pow(2, z) * 360 - 180;
+                    const lat = t => Math.atan(Math.sinh(Math.PI * (1 - 2 * t / Math.pow(2, z)))) * 180 / Math.PI;
+                    if (east < b.getWest() || west > b.getEast() || lat(ty) < b.getSouth() || lat(ty + 1) > b.getNorth()) continue;
+                }
+                wanted.push([tx, ty, this._sourceTile(z, tx, ty)]);
+            }
+        }
+        if (!wanted.length) return;
+        const scratch = document.createElement("canvas");
+        scratch.width = (x1 - x0 + 1) * ts;
+        scratch.height = (y1 - y0 + 1) * ts;
+        const sctx = scratch.getContext("2d", { willReadFrequently: true });
+        // Tiles the server has no copy of are left blank; only tiles it
+        // couldn't send make this tile fail (and then only if none came)
+        let any = false, problem = null;
+        const results = await Promise.allSettled(wanted.map(w => w[2]));
+        results.forEach(function (res, i) {
+            if (res.status === "rejected") { problem = res.reason; return; }
+            if (res.value) { sctx.drawImage(res.value, (wanted[i][0] - x0) * ts, (wanted[i][1] - y0) * ts); any = true; }
+        });
+        if (!any && problem) throw problem;
+        if (!any) return;
+        const sw = scratch.width, sh = scratch.height;
+        const data = sctx.getImageData(0, 0, sw, sh).data;
+        const ox = x0 * ts, oy = y0 * ts;
+        paintTile(tile, grid, function (sx, sy, out, k) {
+            sx -= ox; sy -= oy;
+            if (sx < 0 || sy < 0 || sx >= sw || sy >= sh) return;
+            const s = (sy * sw + sx) * 4;
+            out[k] = data[s]; out[k + 1] = data[s + 1]; out[k + 2] = data[s + 2]; out[k + 3] = data[s + 3];
+        });
+    }
+});
+
 // Web map (EPSG:3857) metres to a latitude/longitude box
 function boundsFromMetres(xmin, ymin, xmax, ymax) {
     const crs = L.CRS.EPSG3857;
@@ -347,6 +540,28 @@ function boundsFromMetres(xmin, ymin, xmax, ymax) {
 // Harvard's fit is off by up to about 700 m around Hampstead, and not by the
 // same amount everywhere, so it's bent to fit here by the pins in
 // app/data/OldMapPins.geojson (see "Old maps: pins" below), placed in the editor.
+
+// Hampstead from a photo of the Chace map at the Hampstead Historical Society
+// (sharper than Harvard's scan), the other towns faded out beyond about
+// 1050-1950 m from the town line. Matched to Harvard's scan (333 points,
+// about 12 m apart on average), so the Chace pins bend it the same way.
+function chaceHampstead1857() {
+    return new PhotoTiles(new URL("../../assets/oldmaps/chace-hampstead-1857.webp", import.meta.url).href, {
+        attribution: "Hampstead Historical Society (Chace, 1857)",
+        maxNativeZoom: 18,
+        bounds: L.latLngBounds([42.825, -71.255], [42.935, -71.075]),
+        pins: "Chace 1857",
+        keepRadius: 12000,
+        keepCount: 16,
+        photo: {
+            centre: [-7922051.562303315, 5293724.4233221635],
+            cu: [1150.6211, 107.38067, 16.847573, -0.028772156, 0.67171516, 0.063139557, 0.014385129, -0.012293779, 0.0086050053, -0.0047437032],
+            cv: [716.09239, 15.09097, -103.60847, 0.0064728229, 0.08002407, -0.73579314, 0.0017931007, -0.033478781, 0.018597707, -0.042876367],
+            pixelScale: 2,       // Fitted on the photo at half size
+            crop: [827, 0]       // Where the saved image starts in the photo
+        }
+    });
+}
 
 function chace1857() {
     return new GeoTiffTiles("https://hgl.harvard.edu/data/public/G3743_R6_1857_C4_SH3.tif", {
@@ -366,7 +581,7 @@ function chace1857() {
 // app/data/OldMapPins.geojson (Map: which old map; Name: what the spot is) and
 // placed in the editor, which hands its unsaved changes here as they happen.
 
-export const OLD_MAPS = ["Chace 1857"];   // The Map values pins can have
+export const OLD_MAPS = ["Chace 1857", "Hurd 1892"];   // The Map values pins can have
 
 let pinFeatures = [];          // The pins' features
 let pinsVersion = 0;           // Goes up when they change (layers then fit again)
@@ -412,12 +627,13 @@ map.createPane("oldMapPins").style.zIndex = 580;
 map.getPane("oldMapPins").style.pointerEvents = "none";
 const pinsLayer = L.layerGroup();
 let pinsHidden = null;
+let pinsMap = OLD_MAPS[0];   // Whose pins are drawn (the old map being fitted)
 
 function drawPins() {
     pinsLayer.clearLayers();
     const look = { pane: "oldMapPins", interactive: false, pmIgnore: true, snapIgnore: true };
     pinFeatures.forEach(function (f) {
-        if (f.properties.id === pinsHidden || !f.geometry) return;
+        if (f.properties.id === pinsHidden || !f.geometry || f.properties.Map !== pinsMap) return;
         const line = f.geometry.type === "MultiLineString" ? f.geometry.coordinates[0] : f.geometry.coordinates;
         if (!line || !line.length) return;
         const ll = line.map(c => [c[1], c[0]]);
@@ -431,10 +647,12 @@ function drawPins() {
     });
 }
 
-// From the editor: the pins as they now are (hide: the one it's drawing itself)
-export function setOldMapPins(fc, hide) {
+// From the editor: all the pins as they now are (hide: the one it's drawing
+// itself; mapName: the old map whose pins to draw)
+export function setOldMapPins(fc, hide, mapName) {
     pinFeatures = fc.features || [];
     pinsHidden = hide == null ? null : hide;
+    if (mapName) pinsMap = mapName;
     pinsVersion++;
     pinsLoading = Promise.resolve();
     drawPins();
@@ -534,6 +752,25 @@ const basemapLayers = {
     "Hampstead Area USGS 15′ Topo (1935)": hampsteadTopo(251),
     "Hampstead Area USGS 15′ Topo (1893)": hampsteadTopo(252),
     // --- Old Maps ---
+    // D. H. Hurd's 1892 Town and City Atlas of New Hampshire: the "E. Kingston,
+    // Danville, Hampstead" page (David Rumsey collection), fitted on Old Maps
+    // Online / Georeferencer; tiles from Shamus's own account (its key)
+    // Bent further by its own pins ("Hurd 1892")
+    "Hurd Hampstead (1892)": new WarpedTiles(
+        "https://wmts.oldmapsonline.org/maps/c033cfc2-70d7-51be-82bc-0170f4262132/2017-09-13T11:02:41.490467Z/{z}/{x}/{y}.png?key=WEF0ayWZCTB92s6m7mpU", {
+            attribution: "David Rumsey Map Collection; Old Maps Online",
+            sourceTileSize: 512,   // Each 512-pixel tile covers a 256 tile's area
+            sourceMinZoom: 13,     // It serves 13 to 16
+            sourceMaxZoom: 16,
+            minZoom: 11,
+            maxNativeZoom: 18,
+            sourceBounds: L.latLngBounds([42.8511, -71.2388], [42.9200, -71.1026]),
+            bounds: L.latLngBounds([42.835, -71.26], [42.935, -71.08]),
+            pins: "Hurd 1892",
+            keepRadius: 12000,
+            keepCount: 16
+        }),
+    "Chace Hampstead (1857)": chaceHampstead1857(),
     "Chace Rockingham County (1857)": chace1857(),
     // --- Terrain ---
     "ArcGIS Terrain": getV2Basemap("arcgis/terrain"),
@@ -574,12 +811,13 @@ const basemapGroupStarts = {
     "ArcGIS Navigation": "Basic",
     "ArcGIS 30cm Satellite (2025)": "Satellite/Aerial",
     "USA USGS 7.5′ Topo (1979–1988)": "Topographic",
-    "Chace Rockingham County (1857)": "Old Maps",
+    "Hurd Hampstead (1892)": "Old Maps",
     "ArcGIS Terrain": "Terrain"
 };
 
 // Basemaps that have been renamed: old saved settings and shared links still find them
 const RENAMED = {
+    "Hurd Hampstead–Danville–E. Kingston (1892)": "Hurd Hampstead (1892)",
     "ArcGIS Topo": "ArcGIS Terrain",
     "ArcGIS Topographic": "ArcGIS Terrain",
     "USGS Imagery (2017-2021)": "NH 60cm Aerial (2021)",
@@ -766,7 +1004,9 @@ const BasemapControl = L.Control.extend({
         // Like Leaflet's: opens on hover (mouse) or a tap/click on the button
         const canHover = window.matchMedia("(hover: hover)");
         box.addEventListener("mouseenter", () => { if (canHover.matches) this.expand(); });
-        box.addEventListener("mouseleave", () => { if (canHover.matches) this.collapse(); });
+        // Not when the mouse leaves the window (e.g. off the left edge); the
+        // margin around the open list counts as the list too (basemaps.css)
+        box.addEventListener("mouseleave", e => { if (canHover.matches && e.relatedTarget) this.collapse(); });
         toggle.addEventListener("click", e => { e.preventDefault(); this.expand(); });
         toggle.addEventListener("focus", () => this.expand());
         return box;
@@ -867,12 +1107,16 @@ const BasemapControl = L.Control.extend({
         if (grip && stack.length > 1) this._startDrag(grip.closest("[data-name]"), e);
     },
 
-    // While a see-through slider is held, hide the list below the line
+    // While a see-through slider is held, hide the list below the line. The
+    // width is held as it was, so the slider doesn't stretch or shrink under
+    // the mouse when the hidden list was what set the width
     _startAdjusting: function () {
         const box = this._container;
+        box.style.width = getComputedStyle(box).width;
         box.classList.add("basemap-adjusting");
         const done = () => {
             box.classList.remove("basemap-adjusting");
+            box.style.width = "";
             window.removeEventListener("pointerup", done);
             window.removeEventListener("pointercancel", done);
         };
