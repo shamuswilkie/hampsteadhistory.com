@@ -226,12 +226,12 @@ body.plans-on .plan-years {
 .plan-info-onmap:hover { background: #eef3fb; }
 .plan-info-onmap.on { background: #1a5fb4; border-color: #1a5fb4; color: #fff; }
 
-/* An NHDOT sheet's links: View sheet, On map, PDF */
+/* An NHDOT sheet's buttons: Gallery, On map, Original PDF */
 .plan-info-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 4px;
     margin-top: 8px;
 }
-.plan-info-actions .plan-info-onmap { margin-left: 0; }
+.plan-info-actions .plan-info-onmap { margin-left: 0; text-decoration: none; }

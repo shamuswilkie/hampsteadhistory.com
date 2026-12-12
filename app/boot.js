@@ -22,7 +22,7 @@
     // Bump this whenever any file in app/ changes, so browsers fetch the new copies.
     // Bump it in the pages' <script src="…/app/boot.js?v=…"> too (map/, lidar/,
     // plans/, edit/): browsers can keep an unversioned boot.js for hours
-    const VERSION = "130";
+    const VERSION = "132";
 
     const app = new URL(".", document.currentScript.src).href; // This folder (…/app/)
     const site = new URL("../assets/", document.currentScript.src).href; // The site's shared parts (…/assets/)

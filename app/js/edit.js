@@ -2488,6 +2488,13 @@ async function loadFolderExtras() {
     };
     const removed = await readJSON("NHDOTRemoved.json");
     if (removed) setNhdotRemovedSheets(removed.removed || []);
+    // Unsaved removals that the folder already has (or put-backs it doesn't
+    // need) aren't changes
+    const saved = nhdotRemovedSheets();
+    Object.keys(sheetRemovals).forEach(function (name) {
+        if (sheetRemovals[name] === saved.has(name)) delete sheetRemovals[name];
+    });
+    writeLocal(REMOVE_KEY, Object.keys(sheetRemovals).length ? sheetRemovals : null);
     const fits = await readJSON("PlanImageFits.json");
     if (fits) setSavedPlanFits(fits.fits || {});
     if (photosDir) {

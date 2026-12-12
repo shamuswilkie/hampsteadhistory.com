@@ -322,6 +322,8 @@ function buttonsHtml(number, full) {
 
 const GALLERY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>';
 
+const PDF_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zM8 13h8v1.5H8V13zm0 3h8v1.5H8V16zm0-6h3v1.5H8V10z"/></svg>';
+
 const MAP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11z"/></svg>';
 
 // ---------- On the map (planoverlay.js) ----------
@@ -524,9 +526,9 @@ function nhdotCardHtml(props, full) {
             const key = `NHDOT/${props.File}-p${String(props.Page).padStart(3, "0")}`;
             const onMap = planOnMapKey() === key;
             html += `<div class="plan-info-actions">` +
-                `<a href="#" class="plan-info-link" data-sheet-view>View sheet</a>` +
+                `<a href="#" class="plan-info-onmap" data-sheet-view title="Open it in the gallery">${GALLERY_ICON}Gallery</a>` +
                 `<a href="#" class="plan-info-onmap${onMap ? " on" : ""}" data-sheet-onmap title="${onMap ? "Take it off the map" : "Show it on the map, lined up with the outline"}">${MAP_ICON}On map</a>` +
-                `<a href="${esc(sheet.set.pdf + "#page=" + props.Page)}" target="_blank" rel="noopener" class="plan-info-link" title="NHDOT's PDF, at this page (new tab)">PDF</a>` +
+                `<a href="${esc(sheet.set.pdf + "#page=" + props.Page)}" target="_blank" rel="noopener" class="plan-info-onmap" title="NHDOT's PDF, at this page (new tab)">${PDF_ICON}Original PDF</a>` +
                 `</div>`;
         } else if (full) {
             html += `<div class="plan-info-images"><a href="${esc(sheet.set.pdf)}" target="_blank" rel="noopener">NHDOT's PDF</a> (no picture of this page yet)</div>`;
