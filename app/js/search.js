@@ -1,7 +1,7 @@
 // Search: finds map features by the text in their details, and shows the
 // matches (always green) one of three ways: just highlighted, the rest grayed
 // ("ghosted"), or the rest hidden. Works together with the other filters (the plans' year slider,
-// "w/PNGs"): those decide what's on the map, search only marks or thins it.
+// Deeds / NHDOT): those decide what's on the map, search only marks or thins it.
 //
 // The button sits left of the settings panel (left of the gear on phones). It
 // opens a search bubble that suggests whole values as you type (plan names,

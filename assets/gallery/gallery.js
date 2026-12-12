@@ -5,6 +5,9 @@
 //       title: "Randall Woods Estate",
 //       items: [{ src: "big.webp", thumb: "small.webp", original: "scan.png",
 //                 caption: "D-11220", width: 1800, height: 1200 }, ...],
+//       (also, per item: originalTitle, the "open the original" link's tooltip
+//        (e.g. "Open the NHDOT PDF at this page"); onMap, a function: a "Show
+//        on the map" button calls it for the picture showing)
 //       start: 0,             // which image to show first
 //       layout: "single"      // "single": one big image with arrows, zoom buttons and a thumbnail ribbon
 //                             // "tiles":  all the images as thumbnails (size set by a slider)
@@ -50,6 +53,7 @@ const ICONS = {
     float: "M19 7h-8v6h8zm2-4H3a2 2 0 0 0-2 2v14c0 1.1.9 1.98 2 1.98h18c1.1 0 2-.88 2-1.98V5a2 2 0 0 0-2-2zm0 16.01H3V4.98h18z",
     fullscreen: "M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z",
     exitFullscreen: "M5 16h3v3h2v-5H5zm3-8H5v2h5V5H8zm6 11h2v-3h3v-2h-5zm2-11V5h-2v5h5V8z",
+    onMap: "M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11z",
     original: "M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3z",
     close: "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
     prev: "M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z",
@@ -150,6 +154,8 @@ function build() {
                     <div class="gallery-stage"></div>
                     <button type="button" class="gallery-arrow gallery-prev" data-act="prev" title="Previous (←)" aria-label="Previous">${icon("prev")}</button>
                     <button type="button" class="gallery-arrow gallery-next" data-act="next" title="Next (→)" aria-label="Next">${icon("next")}</button>
+                    <button type="button" class="gallery-original-link gallery-onmap-link" data-act="onmap" title="Show it on the map, lined up with its outline"
+                       aria-label="Show it on the map">${icon("onMap")}</button>
                     <a class="gallery-original-link gallery-original" data-act="original" target="_blank" rel="noopener" title="Open the original in a new tab"
                        aria-label="Open the original in a new tab">${icon("original")}</a>
                     <div class="gallery-tools">
@@ -172,6 +178,13 @@ function build() {
     el.addEventListener("click", function (e) {
         const act = e.target.closest("[data-act]")?.dataset.act;
         if (act === "close") closeGallery();
+        if (act === "onmap") {
+            // The single view's button (the image showing), or a tile's
+            const tile = e.target.closest("[data-map-index]");
+            const item = state.items[tile ? Number(tile.dataset.mapIndex) : state.index];
+            if (item && item.onMap) item.onMap();
+            return;
+        }
         if (act === "prev") step(-1);
         if (act === "next") step(1);
         if (act === "layout") setLayout(state.layout === "tiles" ? "single" : "tiles");
@@ -207,7 +220,7 @@ function build() {
         const img = el.querySelector(".gallery-stage .viewer-canvas img");
         const r = img && img.getBoundingClientRect();
         const on = Boolean(r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) ||
-            Boolean(e.target.closest(".gallery-original"));
+            Boolean(e.target.closest(".gallery-original, .gallery-onmap-link"));
         if (on !== pointerOnImage || on) { pointerOnImage = on; placeOriginal(); }
     });
     area.addEventListener("mouseleave", function () { pointerOnImage = false; placeOriginal(); });
@@ -381,14 +394,24 @@ function showCaption() {
         : (item.caption || "") + count;
     const original = el.querySelector('[data-act="original"]');
     original.href = item.original || item.src;
+    original.title = item.originalTitle || "Open the original in a new tab";
     el.querySelector(".gallery-prev").hidden = state.items.length < 2;
     el.querySelector(".gallery-next").hidden = state.items.length < 2;
+    placeOriginal();   // Its map button comes and goes with the item
 }
 
-// "Open the original" over a picture's top-right corner, shown when the pointer is on it
+// "Open the original" over a picture's top-right corner, shown when the pointer
+// is on it; "Show it on the map" to its left, for items that can (onMap)
 function originalLink(item, className) {
+    const title = esc(item.originalTitle || "Open the original in a new tab");
     return `<a class="gallery-original-link ${className}" href="${esc(item.original || item.src)}" target="_blank" rel="noopener" ` +
-        `title="Open the original in a new tab" aria-label="Open the original in a new tab">${icon("original")}</a>`;
+        `title="${title}" aria-label="${title}">${icon("original")}</a>`;
+}
+
+function onMapButton(item, i, className) {
+    if (!item.onMap) return "";
+    return `<button type="button" class="gallery-original-link ${className}" data-act="onmap" data-map-index="${i}" ` +
+        `title="Show it on the map, lined up with its outline" aria-label="Show it on the map">${icon("onMap")}</button>`;
 }
 
 // Single view: the link sits at the big image's top-right corner (kept inside
@@ -401,14 +424,19 @@ function placeOriginal() {
     const touch = !window.matchMedia("(hover: hover)").matches;
     const show = state && state.layout === "single" && img && !el.querySelector(".gallery-stage").classList.contains("gallery-settling") &&
         (pointerOnImage || touch);
+    const mapLink = el.querySelector(".gallery-onmap-link");
+    const item = state && state.items[state.index];
     link.classList.toggle("visible", Boolean(show));
+    mapLink.classList.toggle("visible", Boolean(show && item && item.onMap));
     if (!show) return;
     const r = img.getBoundingClientRect(), a = area.getBoundingClientRect();
     const size = link.offsetWidth || 40, GAP = 6;
-    const left = Math.max(GAP, Math.min(r.right, a.right) - a.left - size - GAP);
+    const left = Math.max(GAP + size + GAP, Math.min(r.right, a.right) - a.left - size - GAP);
     const top = Math.min(a.height - size - GAP, Math.max(r.top, a.top) - a.top + GAP);
     link.style.left = left + "px";
     link.style.top = top + "px";
+    mapLink.style.left = (left - size - GAP) + "px";
+    mapLink.style.top = top + "px";
 }
 
 function renderTiles() {
@@ -418,6 +446,7 @@ function renderTiles() {
                 ${thumbHtml(item)}
                 <span>${esc(item.caption || "")}</span>
             </button>
+            ${onMapButton(item, i, "gallery-tile-original gallery-tile-onmap")}
             ${originalLink(item, "gallery-tile-original")}
         </div>`).join("");
     const current = el.querySelector(".gallery-tile.current");

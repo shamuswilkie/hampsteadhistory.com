@@ -8,7 +8,7 @@
 //   blend:   "normal", "multiply" or "soft-light"
 //   opacity: LiDAR opacity, 0-100
 //   walls:   "MONO", "COLOR" or "OFF"
-//   plans:   "ALL", "IMAGES" (only plans with images) or "OFF"
+//   plans:   "ALL", "DEEDS", "NHDOT" (one set only) or "OFF"
 //   markers: "ALL" (town line and boundary markers; the "Markers" button),
 //            "LINES" (town line only) or "OFF"
 //   parcels: today's tax parcels: "ALL" (every town's, zoomed in), "HAMPSTEAD" or "OFF"

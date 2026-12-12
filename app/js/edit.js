@@ -40,7 +40,11 @@
 
 import { map } from "./map.js";
 import { setWallsData, wallsShown, getStoneDiameter } from "./walls.js";
-import { setPlansData, shownPlanIds, overridePlanChoice, setPlanHover } from "./plans.js";
+import { setPlansData, shownPlanIds, overridePlanChoice, setPlanHover, nhdotSheets, nhdotSheetImage, planImagesForMap,
+         nhdotSheetName, nhdotRemovedSheets, setNhdotRemovedSheets, setNhdotLocalImages } from "./plans.js";
+import { showPlanOnMap, hidePlanOnMap, planOnMapKey, setPlanFitEditing, planFitsText, planFitsSaved, unsavedPlanFits,
+         setPlanAdjusting, keepPlanFit, discardPlanFits, setSavedPlanFits } from "./planoverlay.js";
+import { openGallery, isGalleryOpen } from "../../assets/gallery/gallery.js";
 import { highlight, HIGHLIGHT } from "./highlight.js";
 import { nhWallAt, nhWallCardHtml } from "./nhwalls.js";
 import { parcelCornersIn } from "./parcels.js";
@@ -152,6 +156,40 @@ const LAYERS = {
         show: setPlansData,
         style: Object.assign({ weight: 4, opacity: 1 }, highlight("chosen", false))   // As a chosen plan (highlight.js)
     },
+    // NHDOT road plan sheets: one outline per sheet, File (the PDF, e.g.
+    // S3187.POP) and Page saying which; PLAN and Date come from the project
+    // (NHDOTSheets.json). Ids from 100001, apart from the deeds'.
+    nhdot: {
+        label: "NHDOT sheets", one: "sheet", file: "NHDOTPlans.geojson", shape: "Polygon", firstId: 100001,
+        fields: [
+            { key: "File", label: "NHDOT PDF", type: "select",
+              get options() { return Array.from(nhdotSheets().keys()); },
+              optionLabel: file => { const s = nhdotSheets().get(file); return s ? `${s.project.plan.replace(/^NH:/, "")} ${s.set.kind} (${s.project.year})` : file; } },
+            { key: "Page", label: "Page in the PDF", type: "number", hint: "The PDF's page number (the sheet chooser above fills this in)" },
+            { key: "Sheet", label: "Sheet number on the plan", type: "text", hint: "As printed on the sheet, if it has one (e.g. 5 or R-3)" },
+            { key: "PlanName", label: "Name", type: "text", hint: "Optional: without one, the card shows the project's name and road" },
+            { key: "PLAN", label: "Plan number", type: "shown", hint: "From the project" },
+            { key: "Date", label: "Year", type: "shown", hint: "From the project" }
+        ],
+        order: ["id", "PLAN", "Date", "File", "Page", "Sheet", "PlanName"],
+        blank: { PLAN: "", Date: "", File: "", Page: null, Sheet: null, PlanName: null },
+        check: function (p) {
+            const problems = {};
+            const found = nhdotSheets().get(p.File);
+            if (!p.File) problems.File = "Choose the PDF";
+            else if (nhdotSheets().size && !found) problems.File = `${p.File} isn't one of the NHDOT PDFs`;
+            const pages = found && found.set.pages ? found.set.pages.length : 0;
+            if (!Number.isInteger(p.Page) || p.Page < 1) problems.Page = "Enter the page number (1 or more)";
+            else if (pages && p.Page > pages) problems.Page = `That PDF has ${pages} pages`;
+            return problems;
+        },
+        name: function (p) { return `Sheet ${p.id}` + (p.File ? ` · ${p.File} p. ${p.Page || "?"}` : ""); },
+        show: function (fc) {
+            fc.features.forEach(f => deriveNhdot(f.properties));
+            setPlansData(fc, "nhdot");
+        },
+        style: Object.assign({ weight: 4, opacity: 1 }, highlight("chosen", false))
+    },
     markers: {
         label: "Bound markers", one: "marker", file: "TownBoundaryMarkers.geojson", shape: "Point",
         photoFolder: "TownBoundaryMarkers",
@@ -227,6 +265,14 @@ const LAYERS = {
     }
 };
 
+// An NHDOT sheet's plan number and year, from its project
+function deriveNhdot(p) {
+    const found = nhdotSheets().get(p.File);
+    if (!found) return;
+    p.PLAN = found.project.plan;
+    p.Date = String(found.project.year);
+}
+
 const LAYER_KEY = "hampsteadHistory.edit.layer";
 const PIN_MAP_KEY = "hampsteadHistory.edit.pinMap";   // The old map whose pins are being edited
 const EDITS_KEY = "hampsteadHistory.edits.";   // + layer: unsaved changes
@@ -243,6 +289,7 @@ let extendTarget = null;  // { part, atStart } while adding points to an end of 
 let pickedVertex = null;  // The point clicked (red), for the Delete key
 let dragging = false;     // A point is being dragged
 let pendingNew = {};      // Details chosen (right-click menu) for the wall being drawn
+let saving = false;       // A Save is under way
 let dataDir = null;       // The website folder's app/data (File System Access)
 let rootDir = null;       // The folder chosen
 let photosDir = null;     // The website's top folder (holds assets/images), if that's the one chosen
@@ -311,6 +358,32 @@ panel.innerHTML = `
         <label class="edit-pin-map-label">Old map: <select class="edit-pin-map">${OLD_MAPS.map(m => `<option>${esc(m)}</option>`).join("")}</select></label>
         <label><input type="checkbox" class="edit-fitted-box"> Show fitted (bent to fit the pins)</label>
     </div>
+    <div class="edit-sheets" hidden>
+        <div class="edit-sheets-head">
+            <button type="button" class="edit-icon" data-act="sheet-prev" title="Previous sheet">&#9664;</button>
+            <span class="edit-sheets-label"></span>
+            <button type="button" class="edit-icon" data-act="sheet-next" title="Next sheet">&#9654;</button>
+        </div>
+        <div class="edit-sheets-count"></div>
+        <img class="edit-sheets-thumb" alt="" title="Click to see it bigger">
+        <div class="edit-sheets-choose">
+            <div class="edit-sheets-row">
+                <label title="Not a map sheet (title sheet, notes, cross sections...): on Save its pictures move to NHDOT/removed and it's left out of the gallery and this list"><input type="checkbox" class="edit-sheets-remove"> Remove this sheet</label>
+                <button type="button" data-act="sheet-place" class="edit-primary">Place this sheet</button>
+            </div>
+            <div class="edit-sheets-row edit-sheets-options">
+                <label><input type="checkbox" class="edit-sheets-unplaced" checked> Skip placed sheets</label>
+                <label><input type="checkbox" class="edit-sheets-showremoved"> Show removed</label>
+            </div>
+        </div>
+        <div class="edit-sheets-placing" hidden>
+            <div class="edit-sheets-step"></div>
+            <div class="edit-sheets-row">
+                <button type="button" data-act="sheet-cancel">Cancel</button>
+                <button type="button" data-act="sheet-outline" class="edit-primary">Draw outline</button>
+            </div>
+        </div>
+    </div>
     <div class="edit-selected" hidden>
         <div class="edit-selected-head">
             <span class="edit-title"></span>
@@ -346,6 +419,234 @@ L.DomEvent.disableScrollPropagation(panel);
 const $ = sel => panel.querySelector(sel);
 const layerSelect = $(".edit-layer");
 const form = $(".edit-form");
+
+// ---------- NHDOT sheet chooser ----------
+// While editing NHDOT sheets: steps through every page of every NHDOT PDF
+// (NHDOTSheets.json), with its picture (and the gallery shows it big as you
+// step). "Remove this sheet" marks a page that isn't a map sheet; on Save its
+// pictures move to assets/images/plans/NHDOT/removed/ and it's listed in
+// NHDOTRemoved.json (untick it, with Show removed, to put it back).
+// "Place this sheet" lays the sheet on the map with Adjust on: line it up,
+// then Draw outline draws the plan around it (File and Page filled in). Save
+// saves the outline and where the sheet goes (PlanImageFits.json).
+
+const SHEET_KEY = "hampsteadHistory.edit.sheet";             // The sheet the chooser is on: "File#Page"
+const REMOVE_KEY = "hampsteadHistory.edit.sheetRemovals";    // Unsaved: image name -> true (remove) / false (put back)
+
+let sheetRemovals = readLocal(REMOVE_KEY) || {};
+let placing = null;   // The sheet being placed
+
+function allSheets() {
+    const list = [];
+    nhdotSheets().forEach(function (found, file) {
+        (found.set.pages || []).forEach(pg => list.push({ file: file, page: pg.page, of: found.set.pages.length, size: pg, project: found.project, set: found.set }));
+    });
+    return list;
+}
+
+function sheetName(s) { return nhdotSheetName(s.file, s.page); }
+function savedRemoved(s) { return nhdotRemovedSheets().has(sheetName(s)); }
+function sheetRemoved(s) { const n = sheetName(s); return n in sheetRemovals ? sheetRemovals[n] : savedRemoved(s); }
+
+function sheetFeature(sheet) {
+    const layer = data.nhdot;
+    return layer ? layer.features.find(f => !layer.removed.has(f.properties.id) && f.properties.File === sheet.file && Number(f.properties.Page) === sheet.page) || null : null;
+}
+
+function sheetPlaced(sheet) {
+    return !!sheetFeature(sheet);
+}
+
+// Shown in the list: removed ones only with Show removed (or with an unsaved
+// change), placed ones unless they're skipped
+function sheetShown(s) {
+    if (savedRemoved(s) && !(sheetName(s) in sheetRemovals) && !$(".edit-sheets-showremoved").checked) return false;
+    return !($(".edit-sheets-unplaced").checked && sheetPlaced(s));
+}
+
+let sheetAt = readLocal(SHEET_KEY);
+
+function currentSheetIndex(list) {
+    const i = list.findIndex(s => `${s.file}#${s.page}` === sheetAt);
+    return i < 0 ? 0 : i;
+}
+
+function currentSheet() {
+    const list = allSheets();
+    return list.length ? list[currentSheetIndex(list)] : null;
+}
+
+// Move by step (+1 / -1) to the next sheet shown; 0: stay unless this one
+// isn't shown
+function moveSheet(step) {
+    const list = allSheets();
+    if (!list.length) return;
+    let i = currentSheetIndex(list);
+    if (step === 0 && sheetShown(list[i])) return;
+    const dir = step || 1;
+    for (let n = 0; n < list.length; n++) {
+        i = (i + dir + list.length) % list.length;
+        if (sheetShown(list[i])) break;
+    }
+    sheetAt = `${list[i].file}#${list[i].page}`;
+    writeLocal(SHEET_KEY, sheetAt);
+}
+
+function sheetLabel(s) {
+    return `${s.project.plan.replace(/^NH:/, "")} ${s.set.kind}, page ${s.page} of ${s.of}`;
+}
+
+function sheetState(s) {
+    const n = sheetName(s);
+    if (sheetPlaced(s)) return "placed";
+    if (n in sheetRemovals) return sheetRemovals[n] ? "removed when you Save" : "put back when you Save";
+    return savedRemoved(s) ? "removed" : "";
+}
+
+let galleryAt = null;   // The sheet the gallery was last opened on
+function refreshSheets() {
+    const box = $(".edit-sheets");
+    box.hidden = active !== "nhdot";
+    if (box.hidden) { placing = null; return; }
+    const list = allSheets();
+    const label = $(".edit-sheets-label"), img = $(".edit-sheets-thumb");
+    $(".edit-sheets-choose").hidden = !!placing;
+    $(".edit-sheets-placing").hidden = !placing;
+    if (!list.length) {
+        label.textContent = "No NHDOT sheet pictures yet (they're made from the PDFs by tools/build_nhdot_sheets.py)";
+        img.hidden = true;
+        $('[data-act="sheet-place"]').disabled = true;
+        return;
+    }
+    if (!placing) moveSheet(0);
+    const s = placing || list[currentSheetIndex(list)];
+    const state = sheetState(s);
+    label.textContent = sheetLabel(s) + (state ? ` (${state})` : "");
+    // Where it is in the list: removed sheets don't count unless they're shown
+    const counted = list.filter(x => !savedRemoved(x) || sheetName(x) in sheetRemovals || $(".edit-sheets-showremoved").checked);
+    const at = counted.findIndex(x => x.file === s.file && x.page === s.page);
+    const placedCount = counted.filter(sheetPlaced).length;
+    const removedCount = list.filter(sheetRemoved).length;
+    $(".edit-sheets-count").textContent = (at >= 0 ? `Sheet ${at + 1} of ${counted.length}` : `${counted.length} sheets`) +
+        ` · ${placedCount} placed · ${removedCount} removed`;
+    img.hidden = false;
+    img.classList.toggle("removed", sheetRemoved(s));
+    const src = nhdotSheetImage(s.file, s.page, true);
+    if (img.getAttribute("src") !== src) img.src = src;
+    // A sheet moved to by itself (e.g. the next one after placing): the open gallery follows
+    if (isGalleryOpen() && galleryAt && galleryAt !== `${s.file}#${s.page}`) showSheetInGallery(s);
+
+    const remove = $(".edit-sheets-remove");
+    remove.checked = sheetRemoved(s);
+    remove.disabled = sheetPlaced(s) || !!drawing;
+    remove.parentElement.title = sheetPlaced(s) ? "It's placed: delete its outline first to remove it" :
+        "Not a map sheet (title sheet, notes, cross sections...): on Save its pictures move to NHDOT/removed and it's left out of the gallery and this list";
+    const place = $('[data-act="sheet-place"]');
+    place.disabled = !!drawing || sheetRemoved(s);
+    place.textContent = sheetPlaced(s) ? "Place it again" : "Place this sheet";
+
+    if (placing) {
+        $(".edit-sheets-step").textContent = drawing === "new"
+            ? "Draw the plan's outline around the area the sheet shows: click to add points, double-click to finish (Esc stops)."
+            : "Line the sheet up with the map: drag it to move it, drag a corner to turn and scale it (Solid, in the box at the top, sees through it). Then Draw outline.";
+        $('[data-act="sheet-outline"]').disabled = !!drawing;
+    }
+}
+map.on("nhdotsheets", refreshPanel);
+
+// The whole PDF in the gallery, at this sheet
+function showSheetInGallery(s) {
+    const pages = s.set.pages || [];
+    galleryAt = `${s.file}#${s.page}`;
+    openGallery({
+        title: `${s.project.name}, ${s.project.route} (${s.project.year})`,
+        items: pages.map(function (pg) {
+            const one = { file: s.file, page: pg.page };
+            const state = sheetRemoved(one) ? " (removed)" : sheetPlaced(one) ? " (placed)" : "";
+            return {
+                src: nhdotSheetImage(s.file, pg.page), thumb: nhdotSheetImage(s.file, pg.page, true),
+                original: s.set.pdf + "#page=" + pg.page, originalTitle: "Open NHDOT's PDF at this page (in a new tab)",
+                width: pg.width, height: pg.height, caption: `${s.set.kind}, page ${pg.page} of ${pages.length}${state}`
+            };
+        }),
+        start: Math.max(0, pages.findIndex(pg => pg.page === s.page)),
+        layout: "single"
+    });
+}
+
+// The sheet as an image for the map (planoverlay.js), with its outline if placed
+function sheetOnMapItem(s) {
+    const f = sheetFeature(s);
+    return {
+        key: "NHDOT/" + sheetName(s),
+        src: nhdotSheetImage(s.file, s.page),
+        width: s.size.width, height: s.size.height,
+        title: sheetLabel(s),
+        geometry: f ? f.geometry : null
+    };
+}
+
+function stopPlacing() {
+    if (!placing) return;
+    const s = placing;
+    placing = null;
+    if (drawing === "new") stopDrawing();
+    if (!sheetPlaced(s)) discardPlanFits("NHDOT/" + sheetName(s));   // Never got an outline
+    if (planOnMapKey() === "NHDOT/" + sheetName(s)) hidePlanOnMap();
+}
+
+panel.addEventListener("click", function (e) {
+    const act = e.target.closest("[data-act]") && e.target.closest("[data-act]").dataset.act;
+    if (act === "sheet-prev" || act === "sheet-next") {
+        moveSheet(act === "sheet-next" ? 1 : -1);
+        refreshSheets();
+        const s = currentSheet();
+        if (s) showSheetInGallery(s);
+    }
+    if (act === "sheet-place") {
+        const s = currentSheet();
+        if (!s) return;
+        placing = s;
+        showPlanOnMap(sheetOnMapItem(s), { adjust: true });
+        refreshPanel();
+    }
+    if (act === "sheet-outline" && placing) {
+        if (planOnMapKey() !== "NHDOT/" + sheetName(placing)) showPlanOnMap(sheetOnMapItem(placing));
+        keepPlanFit();            // Where it is now is where it goes
+        setPlanAdjusting(false);  // So the clicks reach the map
+        const s = placing;
+        startDrawing("new");
+        pendingNew = { File: s.file, Page: s.page };
+        placing = s;              // (startDrawing finishes what was selected)
+        refreshPanel();
+    }
+    if (act === "sheet-cancel") { stopPlacing(); refreshPanel(); }
+    if (e.target.closest(".edit-sheets-thumb")) {
+        const s = placing || currentSheet();
+        if (s) showSheetInGallery(s);
+    }
+});
+$(".edit-sheets-unplaced").addEventListener("change", function () { refreshSheets(); });
+$(".edit-sheets-showremoved").addEventListener("change", function () { refreshSheets(); });
+$(".edit-sheets-remove").addEventListener("change", function () {
+    const s = currentSheet();
+    if (!s) return;
+    const want = $(".edit-sheets-remove").checked;
+    if (want === savedRemoved(s)) delete sheetRemovals[sheetName(s)];
+    else sheetRemovals[sheetName(s)] = want;
+    writeLocal(REMOVE_KEY, Object.keys(sheetRemovals).length ? sheetRemovals : null);
+    if (want) moveSheet(1);   // On to the next sheet
+    refreshPanel();
+    const next = currentSheet();
+    if (next) showSheetInGallery(next);
+});
+
+// Unsaved sheet removals and image fits (besides the layers' changes)
+function unsavedExtras() {
+    return Object.keys(sheetRemovals).length + unsavedPlanFits();
+}
+map.on("planfitchange", refreshPanel);
+
 layerSelect.value = active;
 
 function setHint(text) { $(".edit-hint").textContent = text; }
@@ -399,10 +700,10 @@ function refreshPanel() {
         $('[data-act="done"]').title = drawing ? "Stop adding points (Esc)" : "Done (Esc)";
     }
 
-    const n = Object.keys(LAYERS).reduce((sum, k) => sum + changedIds(k).length, 0);
+    const n = Object.keys(LAYERS).reduce((sum, k) => sum + changedIds(k).length, 0) + unsavedExtras();
     $(".edit-count").textContent = n ? `${n} unsaved change${n > 1 ? "s" : ""}` : "No unsaved changes";
-    $('[data-act="save"]').disabled = !n;
-    $('[data-act="discard"]').disabled = !n;
+    $('[data-act="save"]').disabled = !n || saving;
+    $('[data-act="discard"]').disabled = !n || saving;
 
     $(".edit-folder-name").innerHTML = dataDir ? `<b>Folder:</b> ${esc(rootDir.name)}${photosDir ? "" : " (choose the top website folder for photos)"}` : "No folder chosen (saving needs one)";
     $('[data-act="folder"]').textContent = dataDir ? "Change…" : (savedHandle ? "Reconnect folder" : "Choose folder…");
@@ -412,6 +713,7 @@ function refreshPanel() {
     panel.classList.toggle("needs-folder", "showDirectoryPicker" in window && !dataDir);
 
     $(".edit-fitted").hidden = active !== "pins";
+    refreshSheets();
     if (!drawing) setHint(defaultHint());
     refreshCheckList();
 }
@@ -498,7 +800,7 @@ function changedIds(key) {
 }
 
 function nextId(key) {
-    let max = 0;
+    let max = (LAYERS[key].firstId || 1) - 1;
     data[key].byId.forEach(function (f, id) { if (id > max) max = id; });
     return max + 1;
 }
@@ -1083,7 +1385,7 @@ function renderForm() {
             const options = field.options.includes(value) || !value ? field.options : [value].concat(field.options);
             input = `<select name="${field.key}">
                 ${value ? "" : `<option value="" selected>Choose…</option>`}
-                ${options.map(o => `<option value="${esc(o)}"${o === value ? " selected" : ""}>${esc(o)}${field.options.includes(o) ? "" : " (no longer used)"}</option>`).join("")}
+                ${options.map(o => `<option value="${esc(o)}"${o === value ? " selected" : ""}>${esc(field.optionLabel ? field.optionLabel(o) : o)}${field.options.includes(o) ? "" : " (no longer used)"}</option>`).join("")}
             </select>`;
         } else if (field.type === "checkbox") {
             input = `<input type="checkbox" name="${field.key}"${value === true ? " checked" : ""}>`;
@@ -1092,7 +1394,7 @@ function renderForm() {
         } else if (field.type === "photos") {
             input = photosHtml(p);
         } else if (field.type === "shown") {
-            input = `<span class="edit-value">${value == null ? "–" : esc(typeof value === "number" ? value.toFixed(3) : value)}</span>`;
+            input = `<span class="edit-value">${value == null || value === "" ? "–" : esc(typeof value === "number" ? value.toFixed(3) : value)}</span>`;
         } else {
             input = `<input type="text" name="${field.key}" value="${esc(value)}">`;
         }
@@ -1103,8 +1405,114 @@ function renderForm() {
             <div class="edit-problem"></div>
         </div>`;
     });
+    html += onMapHtml(selected.key, p);
     form.innerHTML = html;
     showProblems();
+}
+
+// Plans and NHDOT sheets with images: buttons to lay each on the map
+// (planoverlay.js: its box has Adjust, to line it up, and Save fits)
+let onMapItems = [];
+function onMapHtml(key, p) {
+    onMapItems = [];
+    if (key !== "plans" && key !== "nhdot") return "";
+    const f = data[key].byId.get(selected.id);
+    onMapItems = planImagesForMap(p, f.geometry);
+    if (!onMapItems.length) return "";
+    return `<div class="edit-onmap"><div class="edit-onmap-label">Image on the map</div><div class="edit-onmap-buttons">` +
+        onMapItems.map((item, i) => `<button type="button" data-onmap-item="${i}"${planOnMapKey() === item.key ? ' class="on"' : ""}>${esc(item.title)}</button>`).join("") +
+        `</div><div class="edit-field-hint">Lays it over the map; Adjust (in the box at the top) lines it up, then Save fits.</div></div>`;
+}
+
+form.addEventListener("click", function (e) {
+    const b = e.target.closest("[data-onmap-item]");
+    if (!b) return;
+    const item = onMapItems[Number(b.dataset.onmapItem)];
+    if (item) showPlanOnMap(item);
+});
+map.on("planonmapchange", function () {
+    form.querySelectorAll("[data-onmap-item]").forEach(b => b.classList.toggle("on", onMapItems[Number(b.dataset.onmapItem)] && onMapItems[Number(b.dataset.onmapItem)].key === planOnMapKey()));
+});
+
+// "Save fits" in the plan image box: PlanImageFits.json into the website
+// folder (old one kept in backups/), or downloaded
+setPlanFitEditing(true, async function () {
+    if (!unsavedPlanFits()) { setNote("No unsaved image fits."); return; }
+    if (!dataDir && "showDirectoryPicker" in window) {
+        setNote("Choose your website folder to save into.");
+        if (!await chooseFolder()) return;
+    }
+    try {
+        setNote("Saved " + await saveFits() + ". Publish it the usual way when ready.");
+    } catch (err) {
+        console.error(err);
+        setNote(`Couldn't save PlanImageFits.json: ${err.message}`, true);
+    }
+});
+
+// A data file into app/data, the old one kept in backups/ (or downloaded);
+// says what it did
+async function saveDataFile(name, text) {
+    if (!dataDir) {
+        download(name, text);
+        return `${name} (downloaded)`;
+    }
+    const handle = await dataDir.getFileHandle(name, { create: true });
+    const current = await (await handle.getFile()).text();
+    const backups = await dataDir.getDirectoryHandle("backups", { create: true });
+    const dot = name.lastIndexOf(".");
+    const backupName = name.slice(0, dot) + "_" + stamp() + name.slice(dot);
+    await writeFile(await backups.getFileHandle(backupName, { create: true }), current);
+    await writeFile(handle, text);
+    return `${name} (old one kept as backups/${backupName})`;
+}
+
+async function saveFits() {
+    const done = await saveDataFile("PlanImageFits.json", planFitsText());
+    planFitsSaved();
+    return done;
+}
+
+// Removed NHDOT sheets: their pictures move between NHDOT/{screen,thumbs}
+// and NHDOT/removed/{screen,thumbs}, then NHDOTRemoved.json is saved
+async function saveRemovals() {
+    if (!photosDir) throw new Error("removing sheets moves their pictures, which needs the website's top folder (Change… and choose C:\\HampsteadHistoryWebsite)");
+    const nhdot = await (await (await (await photosDir.getDirectoryHandle("assets")).getDirectoryHandle("images")).getDirectoryHandle("plans")).getDirectoryHandle("NHDOT");
+    const removedDir = await nhdot.getDirectoryHandle("removed", { create: true });
+    // Start from the list in the folder as it is now (it may be newer than the one read)
+    let names = new Set(nhdotRemovedSheets());
+    try {
+        names = new Set(JSON.parse(await (await (await dataDir.getFileHandle("NHDOTRemoved.json")).getFile()).text()).removed || []);
+    } catch (err) { /* No list yet */ }
+    for (const name of Object.keys(sheetRemovals)) {
+        const remove = sheetRemovals[name];
+        for (const sub of ["screen", "thumbs"]) {
+            const from = remove ? await nhdot.getDirectoryHandle(sub) : await removedDir.getDirectoryHandle(sub, { create: true });
+            const to = remove ? await removedDir.getDirectoryHandle(sub, { create: true }) : await nhdot.getDirectoryHandle(sub);
+            await moveFile(from, to, name + ".webp");
+        }
+        if (remove) names.add(name); else names.delete(name);
+    }
+    const text = "{\n\"note\": \"NHDOT sheet pages not wanted (title sheets, notes, cross sections...), by image name; their images are in assets/images/plans/NHDOT/removed/. Saved by the editor.\",\n\"removed\": [\n" +
+        Array.from(names).sort().map(n => JSON.stringify(n)).join(",\n") + "\n]\n}\n";
+    const done = await saveDataFile("NHDOTRemoved.json", text);
+    const count = Object.keys(sheetRemovals).length;
+    setNhdotRemovedSheets(names);
+    sheetRemovals = {};
+    writeLocal(REMOVE_KEY, null);
+    return `${done}; ${count} sheet${count > 1 ? "s'" : "'s"} pictures moved`;
+}
+
+// Copy a file to another folder and delete it from the first (skipped if
+// it's already moved)
+async function moveFile(fromDir, toDir, name) {
+    let file;
+    try { file = await (await fromDir.getFileHandle(name)).getFile(); } catch (err) { return; }
+    const target = await toDir.getFileHandle(name, { create: true });
+    const writable = await target.createWritable();
+    await writable.write(file);
+    await writable.close();
+    await fromDir.removeEntry(name);
 }
 
 function showProblems() {
@@ -1405,6 +1813,14 @@ map.on("pm:create", function (e) {
         pendingNew = {};
         data[active].features.push(f);
         data[active].byId.set(id, f);
+        if (placing) {
+            placing = null;
+            // The image on the map now goes with its outline
+            if (planOnMapKey() === "NHDOT/" + nhdotSheetName(f.properties.File, f.properties.Page)) {
+                const items = planImagesForMap(f.properties, f.geometry);
+                if (items[0]) showPlanOnMap(items[0]);
+            }
+        }
         changed(active);
         select(active, id);
         setNote(`New ${LAYERS[active].one} ${id}: fill in its details below.`);
@@ -1469,9 +1885,13 @@ function revertSelected() {
 }
 
 function discardAll() {
-    const n = Object.keys(LAYERS).reduce((sum, k) => sum + changedIds(k).length, 0);
+    const n = Object.keys(LAYERS).reduce((sum, k) => sum + changedIds(k).length, 0) + unsavedExtras();
     if (!confirm(`Undo all ${n} unsaved change${n > 1 ? "s" : ""}? This can't be undone.`)) return;
+    stopPlacing();
     finish();
+    sheetRemovals = {};
+    writeLocal(REMOVE_KEY, null);
+    discardPlanFits();
     Object.keys(LAYERS).forEach(function (key) {
         changedIds(key).forEach(id => revertOne(key, id));
         changed(key);
@@ -1799,9 +2219,27 @@ function stamp() {
     return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}`;
 }
 
+// While saving, Save and Discard all are off (a second Save would trip over
+// the first's files): see saving, at the top
 async function save() {
+    if (saving) return;
+    saving = true;
+    const btn = $('[data-act="save"]');
+    btn.textContent = "Saving…";
+    refreshPanel();
+    try {
+        await saveAll();
+    } finally {
+        saving = false;
+        btn.textContent = "Save";
+        refreshPanel();
+    }
+}
+
+async function saveAll() {
     const keys = Object.keys(LAYERS).filter(k => changedIds(k).length);
-    if (!keys.length) return;
+    if (!keys.length && !unsavedExtras()) return;
+    setNote("Saving…");
 
     // Changed ones must pass their rules
     for (const key of keys) {
@@ -1814,6 +2252,8 @@ async function save() {
         }
     }
 
+    if (drawing === "new" && placing) { setNote("Finish (or cancel) the sheet's outline first.", true); return; }
+    stopPlacing();
     finish();
     if (!dataDir && "showDirectoryPicker" in window) {
         setNote("Choose your website folder to save into.");
@@ -1865,6 +2305,25 @@ async function save() {
         changed(key);
         redraw(key);
     }
+    try {
+        if (unsavedPlanFits()) saved.push(await saveFits());
+    } catch (err) {
+        console.error(err);
+        setNote(`Couldn't save PlanImageFits.json: ${err.message}`, true);
+        return;
+    }
+    if (Object.keys(sheetRemovals).length) {
+        try {
+            saved.push(await saveRemovals());
+            await loadFolderExtras();   // The moved pictures, from the folder
+        } catch (err) {
+            console.error(err);
+            setNote((saved.length ? "Saved " + saved.join("; ") + ", but " : "") + `couldn't save the removed sheets: ${err.message}`, true);
+            refreshPanel();
+            return;
+        }
+    }
+    refreshPanel();
     if (saved.length) setNote("Saved " + saved.join("; ") + ". Publish them the usual way when ready.");
 }
 
@@ -2015,7 +2474,42 @@ async function reload() {
         redraw(k);
     }
     if (key && data[key].byId.has(id)) select(key, id);
+    await loadFolderExtras();
     refreshPanel();
+}
+
+// From the website folder, not the site (which has them only once published):
+// the removed NHDOT sheets (and their moved pictures) and the plan image fits
+let localImageUrls = [];
+async function loadFolderExtras() {
+    if (!dataDir) return;
+    const readJSON = async function (name) {
+        try { return JSON.parse(await (await (await dataDir.getFileHandle(name)).getFile()).text()); } catch (err) { return null; }
+    };
+    const removed = await readJSON("NHDOTRemoved.json");
+    if (removed) setNhdotRemovedSheets(removed.removed || []);
+    const fits = await readJSON("PlanImageFits.json");
+    if (fits) setSavedPlanFits(fits.fits || {});
+    if (photosDir) {
+        localImageUrls.forEach(u => URL.revokeObjectURL(u));
+        localImageUrls = [];
+        const urls = new Map();
+        try {
+            const nhdot = await (await (await (await photosDir.getDirectoryHandle("assets")).getDirectoryHandle("images")).getDirectoryHandle("plans")).getDirectoryHandle("NHDOT");
+            const removedDir = await nhdot.getDirectoryHandle("removed");
+            for (const sub of ["screen", "thumbs"]) {
+                const dir = await removedDir.getDirectoryHandle(sub).catch(() => null);
+                if (!dir) continue;
+                for await (const [name, handle] of dir.entries()) {
+                    if (handle.kind !== "file") continue;
+                    const url = URL.createObjectURL(await handle.getFile());
+                    localImageUrls.push(url);
+                    urls.set(`removed/${sub}/${name}`, url);
+                }
+            }
+        } catch (err) { /* No removed pictures yet */ }
+        setNhdotLocalImages(urls);
+    }
 }
 
 // ---------- Buttons and keys ----------
@@ -2073,8 +2567,9 @@ $(".edit-pin-map").addEventListener("change", function () {
 panel.addEventListener("click", function (e) {
     const btn = e.target.closest("button[data-act]");
     if (!btn || btn.disabled) return;
-    setNote("");
     const act = btn.dataset.act;
+    if (act.startsWith("sheet-")) return;   // The sheet chooser's (above)
+    setNote("");
     if (act === "folder") (dataDir || !savedHandle ? chooseFolder() : reconnect());
     if (act === "new") { if (drawing === "new") stopDrawing(); else if (!drawing) startDrawing("new"); }
     if (act === "delete") { if (pickedVertex) deletePickedVertex(); else deleteSelected(); }
@@ -2133,6 +2628,7 @@ setHint("Loading…");
         restored += changedIds(key).length;
         redraw(key);
     }
+    await loadFolderExtras();   // Removed sheets and image fits, from the folder too
     refreshPanel();
     loadPhotoFiles();
     if (restored) setNote(`${restored} unsaved change${restored > 1 ? "s" : ""} from last time ${restored > 1 ? "are" : "is"} still here.`);

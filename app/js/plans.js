@@ -13,6 +13,19 @@
 //     app/data/PlanImages.json by tools/build_plan_images.py) are links in the
 //     full card: one opens the gallery (assets/gallery/) at that plan, with the
 //     area's other plans a step away; "View all" opens them all as tiles.
+//     "On map" beside a plan number lays its first page on the map, lined up
+//     with the outline (planoverlay.js); the gallery's map button does the
+//     same for the page showing.
+//
+// Plan sets, each in its own file in app/data/ (PLAN_SETS): the deeds (the
+// Registry of Deeds plans, HampsteadPlans.geojson) and NHDOT's road plans
+// (NHDOTPlans.geojson): one plan per sheet, with File (the PDF, e.g.
+// S3187.POP) and Page; its images and PDF link come from NHDOTSheets.json
+// (tools/build_nhdot_sheets.py). NHDOT plans' ids start at 100001, so they
+// never clash with the deeds' (shared links name a plan by its id). Pages
+// that aren't wanted (title sheets, notes...) are listed in NHDOTRemoved.json
+// by the editor, which moves their images into NHDOT/removed/; they're left
+// out of the gallery.
 
 import { highlight } from "./highlight.js";
 import { map } from "./map.js";
@@ -23,6 +36,7 @@ import { preset } from "./presets.js";
 import { openGallery, isGalleryOpen, showGalleryMessage } from "../../assets/gallery/gallery.js";
 import { registerSearch, searchState, searchMode, searchDataChanged } from "./search.js";
 import { registerPick, pickClick, pickDouble, pickingOn, insideGeometry, measureGeometry } from "./pick.js";
+import { showPlanOnMap, hidePlanOnMap, planOnMapKey } from "./planoverlay.js";
 
 // ---------- Settings ----------
 
@@ -36,19 +50,25 @@ function isYearRange(y) {
 }
 
 // Saved choices, or this page's defaults (presets.js)
-// Plans: "ALL", "IMAGES" (only plans with images) or "OFF". "ON" is the old name for "ALL".
+// Plans: "ALL", "DEEDS", "NHDOT" (one set only) or "OFF". "ON" and "IMAGES" (the
+// old "w/PNGs") count as "ALL".
 function planChoice(val) {
-    if (val === "ON") return "ALL";
-    return ["ALL", "IMAGES", "OFF"].includes(val) ? val : null;
+    if (val === "ON" || val === "IMAGES") return "ALL";
+    return ["ALL", "DEEDS", "NHDOT", "OFF"].includes(val) ? val : null;
 }
 export const startPlans = planChoice(saved.plans) || planChoice(preset.defaults.plans) || "OFF";
-let onlyWithImages = (startPlans === "IMAGES");
+let onlySet = setOf(startPlans);   // "deeds" or "nhdot" when only one set shows
+
+function setOf(val) {
+    return val === "DEEDS" ? "deeds" : val === "NHDOT" ? "nhdot" : null;
+}
 let [yearFrom, yearTo] = isYearRange(saved.planYears) ? saved.planYears : [FIRST_YEAR, LAST_YEAR];
 
 // ---------- Plan outlines ----------
 
 // Plain, under the mouse, and chosen (clicked or tapped; its card is docked)
 const planStyle     = { color: "yellow",  weight: 2, opacity: 0.7, fillColor: "yellow",  fillOpacity: 0.3 };
+const nhdotStyle    = { color: "#a64dff", weight: 2, opacity: 0.8, fillColor: "#a64dff", fillOpacity: 0.3 };   // NHDOT's road plans: purple
 const hoverStyle    = Object.assign({ weight: 4, opacity: 1 }, highlight("hover", false));    // See highlight.js
 const selectedStyle = Object.assign({ weight: 4, opacity: 1 }, highlight("chosen", false));
 // Search (search.js): a match (green, however the matches show); the others when ghosting (gray)
@@ -87,14 +107,14 @@ function planYears(props) {
 }
 
 // A plan shows when any of its years is within the range (and, with
-// "w/PNGs", when at least one of its plan numbers has images, and with a
-// search set to "Hide others", when it matches)
+// Deeds or NHDOT, when it's in that set, and with a search set to "Hide
+// others", when it matches)
 function applyYears() {
     const hideOthers = searchMode() === "hide";
     allPlans.forEach(function (plan) {
         const props = plan.layer.feature.properties;
         plan.inFilters = plan.years.some(y => y >= yearFrom && y <= yearTo) &&
-                         (!onlyWithImages || hasImages(props));
+                         (!onlySet || plan.set === onlySet);
         const show = plan.inFilters && !(hideOthers && searchState(props, "plans") === "other");
         if (show && !plansLayer.hasLayer(plan.layer)) { plansLayer.addLayer(plan.layer); restyle(plan.layer); }
         if (!show && plansLayer.hasLayer(plan.layer)) plansLayer.removeLayer(plan.layer);
@@ -104,48 +124,56 @@ function applyYears() {
     map.fire("planschange");   // For the editor (edit.js)
 }
 
-function addPlans(data) {
-    // Biggest first, so smaller plans are drawn on top of the ones around them
-    const sized = (data.features || []).map(f => ({ f: f, area: f.geometry ? measureGeometry(f.geometry).area : 0 }));
-    sized.sort((a, b) => b.area - a.area);
-    data = Object.assign({}, data, { features: sized.map(s => s.f) });
+function addPlans(data, set) {
     L.geoJSON(data, {
         pane: "plans",
         style: planStyle,
         snapIgnore: true,   // The editor (edit.js) has its own layer to snap to
         pmIgnore: true,
         onEachFeature: function (feature, layer) {
-            const plan = Object.assign({ layer: layer, years: planYears(feature.properties) }, measureGeometry(feature.geometry));
+            const plan = Object.assign({ layer: layer, set: set, years: planYears(feature.properties) }, measureGeometry(feature.geometry));
             allPlans.push(plan);
             planOf.set(feature.properties, plan);
             layer.plan = plan;
             layer.on({ click: onChoose, dblclick: onDoubleClick });
         }
     });
+    // Biggest first, across the sets, so smaller plans are drawn on top of the
+    // ones around them
+    allPlans.sort((a, b) => b.area - a.area);
+    plansLayer.clearLayers();
     applyYears();
     // A shared link's plan (settings.js): its card opens, if it's showing
-    if (sharedPick && sharedPick.kind === "plan" && !dataReplaced) {
+    if (sharedPick && sharedPick.kind === "plan" && !replacedSets.size && !pinned) {
         plansLayer.eachLayer(function (layer) {
             if (layer.feature.properties.id === sharedPick.id) pin(layer);
         });
     }
 }
 
-let dataReplaced = false;
-fetchJSON(new URL("../data/HampsteadPlans.geojson", import.meta.url), function (data) {
-    if (!dataReplaced) addPlans(data);
+export const PLAN_SETS = { deeds: "HampsteadPlans.geojson", nhdot: "NHDOTPlans.geojson" };
+const replacedSets = new Set();   // Sets the editor has handed its own copy of
+Object.keys(PLAN_SETS).forEach(function (set) {
+    fetchJSON(new URL("../data/" + PLAN_SETS[set], import.meta.url), function (data) {
+        if (!replacedSets.has(set)) addPlans(data, set);
+    });
 });
 
 // ---------- For the editor (edit.js) ----------
 
-// Draw these plans instead of the ones loaded from the site
-export function setPlansData(data) {
-    dataReplaced = true;
+// Draw these plans instead of the ones loaded from the site, for a set
+// ("deeds" or "nhdot")
+export function setPlansData(data, set) {
+    set = set || "deeds";
+    replacedSets.add(set);
     endHover();
     unpin();
-    allPlans.forEach(function (plan) { plansLayer.removeLayer(plan.layer); });
-    allPlans.length = 0;
-    addPlans(data);
+    for (let i = allPlans.length - 1; i >= 0; i--) {
+        if (allPlans[i].set !== set) continue;
+        plansLayer.removeLayer(allPlans[i].layer);
+        allPlans.splice(i, 1);
+    }
+    addPlans(data, set);
     searchDataChanged();
 }
 
@@ -231,7 +259,6 @@ let planImages = {};   // Match key -> { label, pages: [{ name, file, page, of }
 
 fetchJSON(new URL("../data/PlanImages.json", import.meta.url), function (data) {
     planImages = data.images || {};
-    if (onlyWithImages) applyYears();
     if (pinned) showDocked();   // Its plan numbers can become links now
 });
 
@@ -245,17 +272,14 @@ function imagesFor(number) {
     return planImages[matchKey(number)] || null;
 }
 
-function hasImages(props) {
-    return splitList(props.PLAN).some(imagesFor);
-}
-
 function imageUrl(folder, name) {
     return new URL(folder + encodeURIComponent(name), IMAGES_DIR).href;
 }
 
 // The gallery's images for a plan area: every page of every plan number that
-// has images, in the card's order; starts[number] is where that plan begins
-function galleryItems(numbers) {
+// has images, in the card's order; starts[number] is where that plan begins.
+// With the plan's outline (geometry), each can be shown on the map too.
+function galleryItems(numbers, geometry) {
     const items = [];
     const starts = {};
     numbers.forEach(function (number) {
@@ -269,19 +293,249 @@ function galleryItems(numbers) {
                 original: imageUrl("", p.file),
                 width: p.width,
                 height: p.height,
-                caption: entry.pages.length > 1 || p.of > 1 ? `${number}, page ${p.page} of ${p.of}` : number
+                caption: entry.pages.length > 1 || p.of > 1 ? `${number}, page ${p.page} of ${p.of}` : number,
+                onMap: geometry ? () => toggleOnMap(deedPageOnMap(numbers, p.name, geometry), true) : undefined
             });
         });
     });
     return { items: items, starts: starts };
 }
 
-// A plan number, as a link to its images when it has any (full card only)
+// A plan number, with how many pages it has (full card)
 function numberHtml(number, full) {
     const entry = imagesFor(number);
-    if (!entry || !full) return esc(number);
-    const pages = entry.pages.length > 1 ? ` <span class="plan-info-pages">${entry.pages.length} pages</span>` : "";
-    return `<a href="#" class="plan-info-link" data-plan="${esc(number)}" title="View this plan">${esc(number)}</a>${pages}`;
+    if (!entry || !full || entry.pages.length < 2) return esc(number);
+    return `${esc(number)} <span class="plan-info-pages">${entry.pages.length} pages</span>`;
+}
+
+// A plan number's buttons, when it has images (full card only): open it in
+// the gallery, or on the map
+function buttonsHtml(number, full) {
+    const entry = imagesFor(number);
+    if (!entry || !full) return "";
+    const onMap = !!pinned && entry.pages.some(p => p.name === planOnMapKey());
+    return `<span class="plan-info-buttons">` +
+        `<a href="#" class="plan-info-onmap" data-plan="${esc(number)}" title="Open it in the gallery">${GALLERY_ICON}Gallery</a>` +
+        `<a href="#" class="plan-info-onmap${onMap ? " on" : ""}" data-onmap="${esc(number)}" title="${onMap ? "Take it off the map" : "Show it on the map, lined up with the outline"}">${MAP_ICON}On map</a>` +
+        `</span>`;
+}
+
+const GALLERY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>';
+
+const MAP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11z"/></svg>';
+
+// ---------- On the map (planoverlay.js) ----------
+
+// Every page of these plan numbers for the map, in the card's order; each
+// knows the others (pages, pageIndex: the box's arrows step through them)
+function deedPagesOnMap(numbers, geometry) {
+    const pages = [];
+    const seen = new Set();
+    numbers.forEach(function (number) {
+        const entry = imagesFor(number);
+        if (!entry || seen.has(entry)) return;
+        seen.add(entry);
+        entry.pages.forEach(function (pg) {
+            pages.push({
+                key: pg.name,
+                src: imageUrl("screen/", pg.name + ".webp"),
+                width: pg.width, height: pg.height,
+                title: entry.pages.length > 1 || pg.of > 1 ? `${number}, page ${pg.page} of ${pg.of}` : number,
+                geometry: geometry
+            });
+        });
+    });
+    pages.forEach((item, i) => { item.pages = pages; item.pageIndex = i; });
+    return pages;
+}
+
+// One page (by its image name) of a plan area's pages, or the first
+function deedPageOnMap(numbers, name, geometry) {
+    const pages = deedPagesOnMap(numbers, geometry);
+    return pages.find(item => item.key === name) || pages[0] || null;
+}
+
+// The first image of a plan for the map, or null if it has none
+function firstImageOnMap(layer) {
+    const props = layer.feature.properties;
+    if (props.File) return sheetOnMap(props.File, Number(props.Page), layer);
+    return deedPagesOnMap(splitList(props.PLAN), layer.feature.geometry)[0] || null;
+}
+
+// Show it, or take it off if it's the one showing (unless keep)
+function toggleOnMap(item, keep) {
+    if (!item) return;
+    if (planOnMapKey() === item.key && !keep) hidePlanOnMap();
+    else showPlanOnMap(item);
+    if (pinned) showDocked();
+}
+
+map.on("planonmapchange", function () { if (pinned) showDocked(); });
+
+// ---------- NHDOT sheets ----------
+
+const NHDOT_DIR = new URL("../../assets/images/plans/NHDOT/", import.meta.url);
+const nhdotFiles = new Map();   // PDF file name (e.g. S3187.POP) -> { project, set }
+
+fetchJSON(new URL("../data/NHDOTSheets.json", import.meta.url), function (data) {
+    (data.projects || []).forEach(function (project) {
+        (project.sets || []).forEach(set => nhdotFiles.set(set.file, { project: project, set: set }));
+    });
+    if (pinned) showDocked();
+    map.fire("nhdotsheets");   // For the editor
+});
+
+// Removed pages, by image name (e.g. "2323.POP-p001")
+let removedSheets = new Set();
+let removedFromFolder = false;   // The editor read the list from the website folder
+fetchJSON(new URL("../data/NHDOTRemoved.json", import.meta.url), function (data) {
+    if (removedFromFolder) return;
+    removedSheets = new Set(data.removed || []);
+    if (pinned) showDocked();
+    map.fire("nhdotsheets");
+});
+
+export function nhdotSheetName(file, page) {
+    return `${file}-p${String(page).padStart(3, "0")}`;
+}
+
+// The removed pages (for the editor), and the list after it saves
+export function nhdotRemovedSheets() {
+    return removedSheets;
+}
+
+export function setNhdotRemovedSheets(names) {
+    removedFromFolder = true;
+    removedSheets = new Set(names);
+}
+
+// Pictures in the website folder that the site doesn't have yet (the editor:
+// removed pages, moved there but not published): "removed/screen/<name>.webp" -> URL
+let localSheetImages = new Map();
+export function setNhdotLocalImages(urls) {
+    localSheetImages = urls;
+}
+
+// The images of a plan that can go on the map (for the editor): the first
+// page of each plan number with images, or the NHDOT sheet
+export function planImagesForMap(props, geometry) {
+    if (props.File) {
+        const sheet = sheetOf(props);
+        if (!sheet || !sheet.page) return [];
+        const file = props.File, page = Number(props.Page);
+        return [{
+            key: `NHDOT/${file}-p${String(page).padStart(3, "0")}`,
+            src: sheetImage(file, page, "screen/"),
+            width: sheet.page.width, height: sheet.page.height,
+            title: sheetCaption(sheet.project, sheet.set, page),
+            geometry: geometry
+        }];
+    }
+    const pages = deedPagesOnMap(splitList(props.PLAN), geometry);
+    return splitList(props.PLAN).map(imagesFor).filter((entry, i, all) => entry && all.indexOf(entry) === i)
+        .map(entry => pages.find(item => item.key === entry.pages[0].name));
+}
+
+// The NHDOT projects and their sets and pages (for the editor)
+export function nhdotSheets() {
+    return nhdotFiles;
+}
+
+// A plan's NHDOT sheet: { project, set, page (null if that page isn't there) }
+function sheetOf(props) {
+    const found = nhdotFiles.get(props.File);
+    if (!found) return null;
+    const page = (found.set.pages || []).find(p => p.page === Number(props.Page)) || null;
+    return { project: found.project, set: found.set, page: page };
+}
+
+function sheetImage(file, page, folder) {
+    const name = nhdotSheetName(file, page);
+    const rel = (removedSheets.has(name) ? "removed/" : "") + folder + name + ".webp";
+    return localSheetImages.get(rel) || new URL(rel.replace(name + ".webp", encodeURIComponent(name + ".webp")), NHDOT_DIR).href;
+}
+
+export function nhdotSheetImage(file, page, thumb) {
+    return sheetImage(file, page, thumb ? "thumbs/" : "screen/");
+}
+
+function sheetCaption(project, set, page) {
+    return `${project.plan} ${set.kind}, page ${page} of ${(set.pages || []).length}`;
+}
+
+// The plan placed for a sheet, if any
+function planForSheet(file, page) {
+    const found = allPlans.find(plan => plan.set === "nhdot" && plan.layer.feature.properties.File === file &&
+                                        Number(plan.layer.feature.properties.Page) === page);
+    return found ? found.layer : null;
+}
+
+function sheetOnMap(file, page, layer) {
+    const found = nhdotFiles.get(file);
+    const pg = found && (found.set.pages || []).find(p => p.page === page);
+    if (!pg || !layer) return null;
+    return {
+        key: `NHDOT/${file}-p${String(page).padStart(3, "0")}`,
+        src: sheetImage(file, page, "screen/"),
+        width: pg.width, height: pg.height,
+        title: sheetCaption(found.project, found.set, page),
+        geometry: layer.feature.geometry
+    };
+}
+
+// Every page of the sheet's PDF, starting at the sheet; pages that have
+// been placed can go on the map
+function sheetGallery(props) {
+    const sheet = sheetOf(props);
+    if (!sheet || !sheet.page) return null;
+    // Only the pages that are placed (have a plan): the live site has only
+    // their pictures; the PDF link opens the whole set
+    const pages = (sheet.set.pages || []).filter(pg => pg === sheet.page || planForSheet(props.File, pg.page));
+    return {
+        title: clean(props.PlanName) || `${sheet.project.name}, ${sheet.project.route} (${sheet.project.year})`,
+        items: pages.map(function (pg) {
+            const placed = planForSheet(props.File, pg.page);
+            return {
+                src: sheetImage(props.File, pg.page, "screen/"),
+                thumb: sheetImage(props.File, pg.page, "thumbs/"),
+                original: sheet.set.pdf + "#page=" + pg.page,
+                originalTitle: "Open NHDOT's PDF at this page (in a new tab)",
+                width: pg.width, height: pg.height,
+                caption: sheetCaption(sheet.project, sheet.set, pg.page),
+                onMap: placed ? () => toggleOnMap(sheetOnMap(props.File, pg.page, placed), true) : undefined
+            };
+        }),
+        start: Math.max(0, pages.indexOf(sheet.page))
+    };
+}
+
+function nhdotCardHtml(props, full) {
+    const sheet = sheetOf(props);
+    const project = sheet ? sheet.project : null;
+    const name = clean(props.PlanName) || (project ? `${project.name}, ${project.route}` : "NHDOT plan");
+    let html = `<div class="plan-info-title">${esc(name)}</div>`;
+    html += `<div class="plan-info-owner">NHDOT project ${esc(project ? project.plan.replace(/^NH:/, "") : clean(props.PLAN))}` +
+        `${project ? " · " + esc(project.route) : ""} · ${esc(clean(props.Date) || (project ? String(project.year) : ""))}</div>`;
+    if (sheet) {
+        const of = (sheet.set.pages || []).length;
+        const label = `${sheet.set.kind}, page ${props.Page}${of ? " of " + of : ""}` + (clean(props.Sheet) ? ` (sheet ${esc(clean(props.Sheet))})` : "");
+        html += `<table class="plan-info-plans"><tr><th>Sheet</th><td>${esc(label)}</td></tr></table>`;
+        if (full && sheet.page) {
+            const key = `NHDOT/${props.File}-p${String(props.Page).padStart(3, "0")}`;
+            const onMap = planOnMapKey() === key;
+            html += `<div class="plan-info-actions">` +
+                `<a href="#" class="plan-info-link" data-sheet-view>View sheet</a>` +
+                `<a href="#" class="plan-info-onmap${onMap ? " on" : ""}" data-sheet-onmap title="${onMap ? "Take it off the map" : "Show it on the map, lined up with the outline"}">${MAP_ICON}On map</a>` +
+                `<a href="${esc(sheet.set.pdf + "#page=" + props.Page)}" target="_blank" rel="noopener" class="plan-info-link" title="NHDOT's PDF, at this page (new tab)">PDF</a>` +
+                `</div>`;
+        } else if (full) {
+            html += `<div class="plan-info-images"><a href="${esc(sheet.set.pdf)}" target="_blank" rel="noopener">NHDOT's PDF</a> (no picture of this page yet)</div>`;
+        } else if (sheet.page) {
+            html += `<div class="plan-info-images">Click the plan to view the sheet</div>`;
+        }
+    }
+    if (full) html += `<button type="button" class="plan-info-close" aria-label="Close">&times;</button>`;
+    return html;
 }
 
 // Show the chosen plan's images in the gallery: one plan number's pages
@@ -291,7 +545,14 @@ let galleryPlan = null;   // The plan whose images the gallery is showing
 function openPlanImages(number, layout) {
     if (!pinned) return false;
     const props = pinned.feature.properties;
-    const { items, starts } = galleryItems(splitList(props.PLAN));
+    if (props.File) {
+        const g = sheetGallery(props);
+        if (!g) return false;
+        openGallery({ title: g.title, items: g.items, start: g.start, layout: layout || "single" });
+        galleryPlan = pinned;
+        return true;
+    }
+    const { items, starts } = galleryItems(splitList(props.PLAN), pinned.feature.geometry);
     if (!items.length) return false;
     openGallery({
         title: clean(props.PlanName) || "Survey plan",
@@ -319,6 +580,7 @@ function followChoice() {
 // paired up row by row when the data has one date per plan; otherwise
 // they're listed separately.
 function cardHtml(props, full) {
+    if (props.File) return nhdotCardHtml(props, full);
     const name = clean(props.PlanName);
     const owner = clean(props.Owner);
     const numbers = splitList(props.PLAN);
@@ -329,10 +591,10 @@ function cardHtml(props, full) {
 
     let rows;
     if (numbers.length && numbers.length === dates.length) {
-        rows = numbers.map((n, i) => `<tr><td>${numberHtml(n, full)}</td><td>${esc(dates[i])}</td></tr>`);
+        rows = numbers.map((n, i) => `<tr><td>${numberHtml(n, full)}</td><td>${esc(dates[i])}</td><td>${buttonsHtml(n, full)}</td></tr>`);
     } else {
         rows = [];
-        if (numbers.length) rows.push(`<tr><th>${numbers.length > 1 ? "Plans" : "Plan"}</th><td>${numbers.map(n => numberHtml(n, full)).join(", ")}</td></tr>`);
+        if (numbers.length) rows.push(`<tr><th>${numbers.length > 1 ? "Plans" : "Plan"}</th><td>${numbers.map(n => numberHtml(n, full) + " " + buttonsHtml(n, full)).join("<br>")}</td></tr>`);
         if (dates.length) rows.push(`<tr><th>${dates.length > 1 ? "Dates" : "Date"}</th><td>${esc(dates.join(", "))}</td></tr>`);
     }
 
@@ -344,7 +606,7 @@ function cardHtml(props, full) {
 
     const imageCount = galleryItems(numbers).items.length;
     if (imageCount > 1 && full) {
-        html += `<a href="#" class="plan-info-view-all" data-view-all>View all ${imageCount} image${imageCount > 1 ? "s" : ""}</a>`;
+        html += `<a href="#" class="plan-info-view-all" data-view-all>View all ${imageCount} image${imageCount > 1 ? "s" : ""} in gallery</a>`;
     } else if (imageCount && !full) {
         html += `<div class="plan-info-images">${imageCount} image${imageCount > 1 ? "s" : ""}: click the plan to view</div>`;
     }
@@ -378,7 +640,7 @@ function plainStyle(layer) {
     const m = searchMode();
     if (state === "match") return matchStyle;   // Green in every way of showing
     if (state === "other" && m === "ghost") return ghostStyle;
-    return planStyle;
+    return layer.plan && layer.plan.set === "nhdot" ? nhdotStyle : planStyle;
 }
 
 function placePreview(e) {
@@ -444,6 +706,13 @@ function pin(layer) {
     restyle(old);
     restyle(pinned);
     previewCard.classList.remove("visible");
+    // With a plan's image on the map, choosing another plan shows that
+    // plan's first image instead, or takes the image off if it has none
+    if (old !== layer && planOnMapKey()) {
+        const item = firstImageOnMap(layer);
+        if (item) showPlanOnMap(item);
+        else hidePlanOnMap();
+    }
     showDocked();
     dockedCard.scrollTop = 0;
     map.fire("planchosen");   // A marker's card closes (markers.js)
@@ -523,6 +792,25 @@ const canHover = window.matchMedia("(hover: hover)");
 
 dockedCard.addEventListener("click", function (e) {
     if (e.target.closest(".plan-info-close")) unpin();
+    if (!pinned) return;
+    const props = pinned.feature.properties;
+    const onMap = e.target.closest("[data-onmap]");
+    if (onMap) {
+        e.preventDefault();
+        const entry = imagesFor(onMap.dataset.onmap);
+        if (entry) toggleOnMap(deedPageOnMap(splitList(props.PLAN), entry.pages[0].name, pinned.feature.geometry));
+        return;
+    }
+    if (e.target.closest("[data-sheet-onmap]")) {
+        e.preventDefault();
+        toggleOnMap(sheetOnMap(props.File, Number(props.Page), pinned));
+        return;
+    }
+    if (e.target.closest("[data-sheet-view]")) {
+        e.preventDefault();
+        openPlanImages(null, "single");
+        return;
+    }
     const link = e.target.closest("[data-plan], [data-view-all]");
     if (link) {
         e.preventDefault();
@@ -539,7 +827,9 @@ window.addEventListener("pointerdown", function () {
 }, true);
 
 map.on("click", function () {
-    if (pinned && !tapClosedList) unpin();
+    if (tapClosedList) return;
+    if (pinned) unpin();
+    if (planOnMapKey() && !chooseOverride) hidePlanOnMap();   // Not in the editor
 });
 
 // The open basemap list can reach down over the docked card (mostly on
@@ -641,11 +931,11 @@ updateContrast();
 
 // ---------- On / off ----------
 
-// Plans: "ALL", "IMAGES" or "OFF"
+// Plans: "ALL", "DEEDS", "NHDOT" or "OFF"
 export function setPlans(val) {
     val = planChoice(val) || "OFF";
     const on = (val !== "OFF");
-    onlyWithImages = (val === "IMAGES");
+    onlySet = setOf(val);
     applyYears();
     if (on && !map.hasLayer(plansLayer)) plansLayer.addTo(map);
     if (!on && map.hasLayer(plansLayer)) {

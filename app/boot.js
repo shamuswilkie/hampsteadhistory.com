@@ -7,7 +7,7 @@
 //         <meta charset="utf-8">
 //         <meta name="viewport" content="width=device-width, initial-scale=1">
 //         <title>Hampstead History – LiDAR</title>
-//         <script src="../app/boot.js?v=107"></script>
+//         <script src="../app/boot.js?v=121"></script>
 //     </head>
 //     <body></body>
 //     </html>
@@ -22,7 +22,7 @@
     // Bump this whenever any file in app/ changes, so browsers fetch the new copies.
     // Bump it in the pages' <script src="…/app/boot.js?v=…"> too (map/, lidar/,
     // plans/, edit/): browsers can keep an unversioned boot.js for hours
-    const VERSION = "107";
+    const VERSION = "130";
 
     const app = new URL(".", document.currentScript.src).href; // This folder (…/app/)
     const site = new URL("../assets/", document.currentScript.src).href; // The site's shared parts (…/assets/)
@@ -51,9 +51,9 @@
     }
 
     // Our own styles (app/css/) and code modules (app/js/)
-    const APP_STYLES = ["base", "basemaps", "panel", "walls", "plans", "markers", "loading", "share", "search", "pick"].concat(editing ? ["edit"] : []);
+    const APP_STYLES = ["base", "basemaps", "panel", "walls", "plans", "planoverlay", "markers", "loading", "share", "search", "pick", "tour"].concat(editing ? ["edit"] : []);
     const APP_MODULES = ["main", "presets", "settings", "utils", "map", "basemaps",
-                         "lidar", "highlight", "walls", "plans", "markers", "canvaslayer", "parcels", "nhwalls", "panel", "offline", "loading", "share", "search", "pick", "edit"];
+                         "lidar", "highlight", "walls", "plans", "planoverlay", "markers", "canvaslayer", "parcels", "nhwalls", "panel", "offline", "loading", "share", "search", "pick", "tour", "edit"];
     // Site-wide parts the map uses too (assets/), versioned the same way
     const SITE_STYLES = ["gallery/gallery"];
     const SITE_MODULES = ["gallery/gallery"];

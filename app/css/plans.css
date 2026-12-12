@@ -204,3 +204,34 @@ body.plans-on .plan-years {
     color: #555;
     font-style: italic;
 }
+
+/* "On map" beside a plan number (planoverlay.js): lays the plan's image on the map */
+.plan-info-onmap {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border: 1px solid #c8d3e6;
+    border-radius: 10px;
+    font-size: 12px;
+    color: #1a5fb4;
+    text-decoration: none;
+    white-space: nowrap;
+    vertical-align: 1px;
+}
+.plan-info-onmap svg { width: 13px; height: 13px; }
+.plan-info-buttons { display: inline-flex; gap: 4px; white-space: nowrap; }
+.plan-info-buttons .plan-info-onmap { margin-left: 0; }
+.plan-info-onmap:hover { background: #eef3fb; }
+.plan-info-onmap.on { background: #1a5fb4; border-color: #1a5fb4; color: #fff; }
+
+/* An NHDOT sheet's links: View sheet, On map, PDF */
+.plan-info-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+}
+.plan-info-actions .plan-info-onmap { margin-left: 0; }

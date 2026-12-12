@@ -1,0 +1,238 @@
+/* Tours (js/tour.js): the ? button, its list, the caption card and the pointer */
+
+.tour-button {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    font: bold 17px/1 system-ui, sans-serif;
+    color: #333 !important;
+    text-decoration: none;
+}
+.tour-control { position: relative; }
+.tour-menu {
+    position: absolute;
+    right: calc(100% + 8px);
+    bottom: 0;
+    min-width: 150px;
+    width: max-content;
+    padding: 8px;
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.tour-menu[hidden] { display: none; }
+.tour-menu-title { font: 600 12px system-ui, sans-serif; color: #555; margin: 0 2px 2px; }
+.tour-menu button {
+    white-space: nowrap;
+    font: 14px system-ui, sans-serif;
+    text-align: left;
+    padding: 7px 10px;
+    border: 1px solid #c8d3e6;
+    border-radius: 4px;
+    background: #f4f7fc;
+    color: #2b579a;
+    cursor: pointer;
+}
+.tour-menu button:hover { background: #e3ebf8; }
+
+/* While a tour plays: clicks on the page are caught, so only the card works */
+.tour-shield { position: fixed; inset: 0; z-index: 3000; }
+
+/* The bar: bottom middle, the tour's name, step and buttons */
+.tour-bar {
+    position: fixed;
+    z-index: 3002;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: calc(100vw - 24px);
+    box-sizing: border-box;
+    padding: 5px 6px 5px 16px;
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 28px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    font: 13px system-ui, sans-serif;
+    color: #333;
+    white-space: nowrap;
+}
+.tour-title { font-weight: 600; color: #2b579a; }
+.tour-count { color: #666; }
+.tour-buttons { display: flex; gap: 6px; }
+.tour-buttons button {
+    white-space: nowrap;
+    font: 13px system-ui, sans-serif;
+    padding: 5px 12px;
+    border: 1px solid #2b579a;
+    border-radius: 16px;
+    background: #fff;
+    color: #2b579a;
+    cursor: pointer;
+}
+.tour-buttons button.tour-main { background: #2b579a; color: #fff; }
+.tour-buttons button:disabled { opacity: 0.35; cursor: default; }
+
+/* Icon buttons: round, big enough to tap */
+.tour-buttons button.tour-icon {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.tour-buttons button.tour-icon svg { width: 22px; height: 22px; fill: currentColor; }
+.tour-buttons button.tour-icon:not(:disabled):hover { background: #e3ebf8; }
+.tour-buttons button.tour-icon.tour-main:hover { background: #1f477f; }
+
+/* The guidance: a see-through bubble beside what's being pointed at, with an
+   arrow on its left at --arrow-y (js/tour.js places it) */
+.tour-bubble {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 3001;
+    width: max-content;
+    max-width: 340px;
+    box-sizing: border-box;
+    padding: 10px 13px;
+    background: rgba(18, 32, 58, 0.82);
+    color: #fff;
+    border-radius: 8px;
+    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.35);
+    font: 15px/1.4 system-ui, sans-serif;
+    pointer-events: none;
+    transition: transform 450ms cubic-bezier(0.4, 0, 0.2, 1);
+    backdrop-filter: blur(2px);
+}
+.tour-bubble::before {
+    content: "";
+    position: absolute;
+    left: -8px;
+    top: calc(var(--arrow-y, 20px) - 8px);
+    border: 8px solid transparent;
+    border-left: 0;
+    border-right-color: rgba(18, 32, 58, 0.82);
+}
+.tour-bubble.tour-bubble-left::before,
+.tour-bubble.tour-bubble-none::before,
+.tour-bubble.tour-bubble-down::before { display: none; }
+
+/* Above the bar's buttons, pointing down at them (--arrow-x) */
+.tour-bubble.tour-bubble-down::after {
+    content: "";
+    position: absolute;
+    bottom: -8px;
+    left: calc(var(--arrow-x, 50%) - 8px);
+    border: 8px solid transparent;
+    border-bottom: 0;
+    border-top-color: rgba(18, 32, 58, 0.82);
+}
+
+/* The last step's buttons pulse, so they're noticed */
+.tour-buttons.tour-attention button { animation: tour-attention 1.4s ease-in-out 3; }
+@keyframes tour-attention {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 152, 0, 0); }
+    50%      { box-shadow: 0 0 0 5px rgba(255, 152, 0, 0.75); }
+}
+
+/* The pointer: its tip is at the point it shows */
+.tour-pointer {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 3003;
+    width: 30px;
+    height: 30px;
+    margin: -3px 0 0 -5px;
+    pointer-events: none;
+    transition: transform 600ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.tour-pointer svg { width: 100%; height: 100%; overflow: visible; }
+.tour-pointer.tour-hidden { opacity: 0; }
+.tour-pointer path { fill: #fff; stroke: #111; stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)); }
+.tour-pointer.tour-pressed svg { transform: scale(0.85); transform-origin: 15% 10%; }
+
+/* Scrolling the list: a mouse wheel's up or down arrows beside the pointer */
+.tour-pointer.tour-scrolling::after {
+    content: "";
+    position: absolute;
+    left: 24px;
+    top: 4px;
+    width: 18px;
+    height: 26px;
+    border-radius: 9px;
+    border: 2px solid #111;
+    background: #fff linear-gradient(#111, #111) no-repeat center 5px / 2px 6px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.tour-pointer.tour-scrolling::before {
+    position: absolute;
+    left: 25px;
+    font: bold 14px/1 system-ui, sans-serif;
+    color: #ff9800;
+    text-shadow: 0 0 2px #000;
+}
+.tour-pointer.tour-scrolling.tour-down::before { content: "▼"; top: 32px; }
+.tour-pointer.tour-scrolling.tour-up::before   { content: "▲"; top: -14px; }
+
+/* Dragging the list on a phone: a fingertip circle under the pointer */
+.tour-pointer.tour-dragging::after {
+    content: "";
+    position: absolute;
+    left: -9px;
+    top: -9px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: rgba(255, 152, 0, 0.55);
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* A ring where it clicks */
+.tour-tap {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 3002;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+.tour-tap::after {
+    content: "";
+    position: absolute;
+    left: -18px;
+    top: -18px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 3px solid #ff9800;
+    animation: tour-tap 650ms ease-out forwards;
+}
+@keyframes tour-tap {
+    from { transform: scale(0.3); opacity: 1; }
+    to   { transform: scale(1.3); opacity: 0; }
+}
+
+/* Phones: the ? button sits at the left of the row of map buttons (base.css),
+   and the card stays clear of that row */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    .leaflet-bottom.leaflet-right .tour-control { order: 0; }
+    .tour-bar { bottom: 100px; gap: 6px; padding: 5px 6px 5px 10px; }
+    .tour-title { display: none; }   /* No room: the count and buttons only */
+    .tour-bar.tour-last .tour-count { display: none; }   /* …and on the last step, the buttons only */
+
+    .tour-buttons { gap: 4px; }
+    .tour-buttons button { padding: 5px 8px; font-size: 12.5px; }
+    .tour-buttons button.tour-icon { width: 40px; height: 40px; }
+    .tour-bubble { font-size: 14px; }
+    .tour-menu { bottom: calc(100% + 8px); right: 0; }
+}

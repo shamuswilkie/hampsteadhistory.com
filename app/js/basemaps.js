@@ -1050,6 +1050,8 @@ function nameHtml(name) {
     return esc(name) + (BEST_BASEMAPS.has(name) ? ' <span class="basemap-star" title="Among the clearest: fine detail, flown with the leaves off">★</span>' : "");
 }
 
+let listHeld = false;   // True: the list stays open (a tour is showing it; tour.js)
+
 const BasemapControl = L.Control.extend({
     options: { position: "topleft" },
 
@@ -1094,6 +1096,7 @@ const BasemapControl = L.Control.extend({
     },
 
     collapse: function () {
+        if (listHeld) return this;   // Kept open while a tour shows it (tour.js)
         this._container.classList.remove("leaflet-control-layers-expanded");
         return this;
     },
@@ -1194,9 +1197,11 @@ const BasemapControl = L.Control.extend({
     },
 
     // Drag a basemap up or down the stack by its grip; the map follows as it
-    // passes the others
+    // passes the others. The list below the stack hides meanwhile, as for the
+    // sliders, so more of the map shows
     _startDrag: function (row, e) {
         e.preventDefault();
+        this._startAdjusting();
         const list = row.parentNode;
         const grabOffset = e.clientY - row.getBoundingClientRect().top;
         const order = () => [...list.children].map(r => r.dataset.name);
@@ -1235,6 +1240,38 @@ const BasemapControl = L.Control.extend({
 });
 
 const layersControl = new BasemapControl().addTo(map);
+
+// ---------- For the tours (tour.js) ----------
+
+
+// The basemap choices, to put back after a tour
+export function basemapState() {
+    return { overlay: overlay, stack: stack.slice(), current: currentBasemapName, opacity: Object.assign({}, opacity) };
+}
+
+export function setBasemapState(state) {
+    overlay = state.overlay;
+    stack = state.stack.slice();
+    currentBasemapName = state.current;
+    opacity = Object.assign({}, state.opacity);
+    apply();
+    layersControl._render();
+}
+
+// Open the list and keep it open (on), or let it close again (off)
+export function holdBasemapList(on) {
+    if (on) {
+        layersControl.expand();
+        listHeld = true;
+    } else {
+        listHeld = false;
+        layersControl.collapse();
+    }
+}
+
+export function basemapControlElement() {
+    return layersControl.getContainer();
+}
 
 // Like the settings panel, the open list closes on a tap elsewhere or after
 // a pause (see autoClose in utils.js); opening it starts the countdown

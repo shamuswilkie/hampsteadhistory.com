@@ -14,7 +14,7 @@ import { saved, saveSettings } from "./settings.js";
 const TOWN_BOUNDS = L.latLngBounds([42.8535, -71.2194], [42.9123, -71.1065]);
 const TOWN_PADDING = [10, 10];   // Pixels kept clear around the town
 
-function showWholeTown() {
+export function showWholeTown() {
     map.fitBounds(TOWN_BOUNDS, { padding: TOWN_PADDING });
 }
 

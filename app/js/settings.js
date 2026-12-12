@@ -97,7 +97,7 @@ function readSharedLink() {
         if (["normal", "multiply", "soft-light"].includes(blend)) out.blend = blend;
     }
     if (["mono", "color", "off"].includes(lower("w"))) out.walls = lower("w").toUpperCase();
-    if (["all", "images", "off"].includes(lower("p"))) out.plans = lower("p").toUpperCase();
+    if (["all", "deeds", "nhdot", "images", "off"].includes(lower("p"))) out.plans = lower("p") === "images" ? "ALL" : lower("p").toUpperCase();
     if (["all", "lines", "off"].includes(lower("m"))) out.markers = lower("m").toUpperCase();
     if (["all", "hampstead", "off"].includes(lower("t"))) out.parcels = lower("t").toUpperCase();
     const y = (q.get("y") || "").split("-").map(Number);

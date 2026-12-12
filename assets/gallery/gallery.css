@@ -313,10 +313,13 @@
 }
 .gallery-original-link:hover { background: rgba(0, 0, 0, 0.85); }
 .gallery-original-link svg { width: 22px; height: 22px; }
-.gallery-original.visible { display: flex; }
+.gallery-original.visible,
+.gallery-onmap-link.visible { display: flex; }
+.gallery-onmap-link { border: 0; padding: 0; cursor: pointer; }
 
 .gallery-tile-wrap { position: relative; }
 .gallery-tile-original { top: 14px; right: 14px; }   /* Inside the tile's padding and border */
+.gallery-tile-onmap { right: 56px; border: 0; padding: 0; cursor: pointer; }   /* To the left of it */
 .gallery-tile-wrap:hover .gallery-tile-original { display: flex; }
 @media (hover: none) {
     .gallery-tile-original { display: flex; }

@@ -1,0 +1,97 @@
+/* A plan's image on the map (js/planoverlay.js) and its box at the top */
+
+.plan-onmap-image {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 0 0;
+    max-width: none !important;
+    max-height: none !important;
+    pointer-events: none;   /* Clicks go to the map and the plans under it */
+    user-select: none;
+    image-rendering: auto;
+}
+.plan-onmap-image.adjusting {
+    pointer-events: auto;
+    cursor: move;
+    outline: 2px dashed #ff9800;
+}
+
+/* While a plan image shows, the plans' yellow fill is faint so it doesn't tint it */
+body.plan-on-map .leaflet-plans-pane path,
+body.plan-on-map .leaflet-editing-pane path { fill-opacity: 0.04 !important; }   /* (the editor's chosen outline too) */
+
+/* Hidden while the map zooms (planoverlay.js) */
+body.plan-zooming .plan-onmap-image,
+body.plan-zooming .plan-onmap-handle { visibility: hidden; }
+
+/* Corner handles (turn and scale) while adjusting */
+.plan-onmap-handle {
+    position: absolute;
+    z-index: 650;
+    width: 16px;
+    height: 16px;
+    margin: -9px 0 0 -9px;
+    border-radius: 50%;
+    background: #fff;
+    border: 3px solid #ff9800;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    cursor: grab;
+    touch-action: none;
+}
+
+.plan-onmap {
+    position: fixed;
+    z-index: 1100;
+    left: calc((100vw - var(--gallery-dock, 0px)) / 2);   /* Over the map, beside a docked gallery */
+    top: 10px;
+    transform: translateX(-50%);
+    width: min(300px, calc(100vw - var(--gallery-dock, 0px) - 24px));
+    box-sizing: border-box;
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    font: 13px system-ui, sans-serif;
+    color: #222;
+}
+.plan-onmap[hidden] { display: none; }
+.plan-onmap-row { display: flex; align-items: center; gap: 6px; }
+.plan-onmap-row + .plan-onmap-row { margin-top: 6px; }
+.plan-onmap-title { flex: 1; font-weight: 600; color: #2b579a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-onmap-page {
+    flex: none;
+    width: 26px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid #c8d3e6;
+    border-radius: 4px;
+    background: #fff;
+    color: #2b579a;
+    font-size: 11px;
+    cursor: pointer;
+}
+.plan-onmap-page:hover { background: #eef3fb; }
+.plan-onmap-page[hidden] { display: none; }
+.plan-onmap-close { border: 0; background: none; font-size: 22px; line-height: 1; padding: 0 2px; cursor: pointer; color: #555; }
+.plan-onmap-opacity { display: flex; align-items: center; gap: 6px; flex: 1; }
+.plan-onmap-opacity input { flex: 1; min-width: 0; }
+.plan-onmap-opacity output { width: 34px; text-align: right; color: #a15c00; }
+.plan-onmap-note { margin-top: 4px; font-size: 12px; color: #666; }
+.plan-onmap-note[hidden] { display: none; }
+.plan-onmap-edit[hidden] { display: none; }
+.plan-onmap-edit button {
+    flex: 1;
+    font: 12.5px system-ui, sans-serif;
+    padding: 4px 6px;
+    border: 1px solid #2b579a;
+    border-radius: 4px;
+    background: #fff;
+    color: #2b579a;
+    cursor: pointer;
+}
+.plan-onmap-edit button.on { background: #2b579a; color: #fff; }
+
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    .plan-onmap { top: 70px; }
+}

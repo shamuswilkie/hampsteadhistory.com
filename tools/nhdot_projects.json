@@ -1,0 +1,240 @@
+{
+ "note": "NHDOT projects in Hampstead (from https://maps.dot.nh.gov/reports/plan-inventory/data/data.json, 2026-12-11): the drawing sets only (no proposals or geotechnical reports). Read by tools/build_nhdot_sheets.py.",
+ "projects": [
+  {
+   "project": "2323",
+   "plan": "NH:2323",
+   "name": "Hampstead",
+   "year": 1937,
+   "route": "Hampstead Road",
+   "federal": null,
+   "sets": [
+    {
+     "kind": "Construction",
+     "pdf": "https://maps.dot.nh.gov/plan/2323.POP.pdf",
+     "file": "2323.POP"
+    }
+   ]
+  },
+  {
+   "project": "S3187",
+   "plan": "NH:S-3187",
+   "name": "Atkinson - Hampstead",
+   "year": 1958,
+   "route": "NH 111",
+   "federal": "S-28(4)",
+   "sets": [
+    {
+     "kind": "Construction",
+     "pdf": "https://maps.dot.nh.gov/plan/S3187.POP.pdf",
+     "file": "S3187.POP"
+    },
+    {
+     "kind": "Right of Way mark-ups",
+     "pdf": "https://maps.dot.nh.gov/row_plan/S3187.Mark-Ups.ROW-MARKUPS.pdf",
+     "file": "S3187.Mark-Ups.ROW-MARKUPS"
+    },
+    {
+     "kind": "Return of Layout",
+     "pdf": "https://maps.dot.nh.gov/row_plan/S3187.Return-of-Layout.ROW-MARKUPS.pdf",
+     "file": "S3187.Return-of-Layout.ROW-MARKUPS"
+    }
+   ]
+  },
+  {
+   "project": "S3342",
+   "plan": "NH:S-3342",
+   "name": "Hampstead",
+   "year": 1958,
+   "route": "NH 111",
+   "federal": "S-28(5)",
+   "sets": [
+    {
+     "kind": "Construction",
+     "pdf": "https://maps.dot.nh.gov/plan/S3342.POP.pdf",
+     "file": "S3342.POP"
+    },
+    {
+     "kind": "Return of Layout",
+     "pdf": "https://maps.dot.nh.gov/row_plan/S3342.Return-of-Layout.ROW-MARKUPS.pdf",
+     "file": "S3342.Return-of-Layout.ROW-MARKUPS"
+    },
+    {
+     "kind": "Right of Way",
+     "pdf": "https://maps.dot.nh.gov/row_plan/S3342.ROW-MARKUPS.pdf",
+     "file": "S3342.ROW-MARKUPS"
+    }
+   ]
+  },
+  {
+   "project": "S7759",
+   "plan": "NH:S-7759",
+   "name": "Hampstead - Danville - Kingston",
+   "year": 1977,
+   "route": "NH 111",
+   "federal": "S-28(10)",
+   "sets": [
+    {
+     "kind": "Construction",
+     "pdf": "https://maps.dot.nh.gov/plan/S7759.POP.pdf",
+     "file": "S7759.POP"
+    },
+    {
+     "kind": "Return of Layout",
+     "pdf": "https://maps.dot.nh.gov/row_plan/S7759.Return-of-Layout.ROW-MARKUPS.pdf",
+     "file": "S7759.Return-of-Layout.ROW-MARKUPS"
+    },
+    {
+     "kind": "Right of Way",
+     "pdf": "https://maps.dot.nh.gov/row_plan/S7759.ROW-MARKUPS.pdf",
+     "file": "S7759.ROW-MARKUPS"
+    }
+   ]
+  },
+  {
+   "project": "S3799",
+   "plan": "NH:S-3799",
+   "name": "Hampstead",
+   "year": 1984,
+   "route": "NH 111",
+   "federal": "FFG-038-1(3)",
+   "sets": [
+    {
+     "kind": "As Built",
+     "pdf": "https://maps.dot.nh.gov/plan/S3799.ASB.pdf",
+     "file": "S3799.ASB"
+    }
+   ]
+  },
+  {
+   "project": "51643",
+   "plan": "NH:51643",
+   "name": "Hampstead",
+   "year": 1997,
+   "route": "NH 121A",
+   "federal": null,
+   "sets": [
+    {
+     "kind": "Right of Way",
+     "pdf": "https://maps.dot.nh.gov/row_plan/51643.ROW-MARKUPS.pdf",
+     "file": "51643.ROW-MARKUPS"
+    }
+   ]
+  },
+  {
+   "project": "12665",
+   "plan": "NH:12665",
+   "name": "Hampstead",
+   "year": 1999,
+   "route": "NH 111 / NH 121",
+   "federal": "CM-X-000S(027)",
+   "sets": [
+    {
+     "kind": "As Built",
+     "pdf": "https://maps.dot.nh.gov/plan/12665.ASB.pdf",
+     "file": "12665.ASB"
+    }
+   ]
+  },
+  {
+   "project": "13462",
+   "plan": "NH:13462",
+   "name": "Hampstead",
+   "year": 2004,
+   "route": "East Road / NH 111",
+   "federal": null,
+   "sets": [
+    {
+     "kind": "As Built",
+     "pdf": "https://maps.dot.nh.gov/plan/13462.ASB.pdf",
+     "file": "13462.ASB"
+    },
+    {
+     "kind": "Construction",
+     "pdf": "https://maps.dot.nh.gov/plan/13462.POP.pdf",
+     "file": "13462.POP"
+    }
+   ]
+  },
+  {
+   "project": "15606",
+   "plan": "NH:15606",
+   "name": "Hampstead",
+   "year": 2011,
+   "route": "NH 111",
+   "federal": "X-A000(811)",
+   "sets": [
+    {
+     "kind": "As Built",
+     "pdf": "https://maps.dot.nh.gov/plan/15606.ASB.pdf",
+     "file": "15606.ASB"
+    },
+    {
+     "kind": "Construction",
+     "pdf": "https://maps.dot.nh.gov/plan/15606.POP.pdf",
+     "file": "15606.POP"
+    }
+   ]
+  },
+  {
+   "project": "15655",
+   "plan": "NH:15655",
+   "name": "Hampstead",
+   "year": 2011,
+   "route": "NH 121",
+   "federal": "X-A000(850)",
+   "sets": [
+    {
+     "kind": "As Built",
+     "pdf": "https://maps.dot.nh.gov/plan/15655.ASB.pdf",
+     "file": "15655.ASB"
+    },
+    {
+     "kind": "Construction",
+     "pdf": "https://maps.dot.nh.gov/plan/15655.POP.pdf",
+     "file": "15655.POP"
+    },
+    {
+     "kind": "Right of Way",
+     "pdf": "https://maps.dot.nh.gov/row_plan/15655.ROW-MARKUPS.pdf",
+     "file": "15655.ROW-MARKUPS"
+    }
+   ]
+  },
+  {
+   "project": "15663",
+   "plan": "NH:15663",
+   "name": "Hampstead - Atkinson",
+   "year": 2011,
+   "route": "NH 111",
+   "federal": "X-A000(859)",
+   "sets": [
+    {
+     "kind": "As Built",
+     "pdf": "https://maps.dot.nh.gov/plan/15663.ASB.pdf",
+     "file": "15663.ASB"
+    },
+    {
+     "kind": "Construction",
+     "pdf": "https://maps.dot.nh.gov/plan/15663.POP.pdf",
+     "file": "15663.POP"
+    }
+   ]
+  },
+  {
+   "project": "43275",
+   "plan": "NH:43275",
+   "name": "Hampstead",
+   "year": 2022,
+   "route": "NH 111",
+   "federal": "X-A005(067)",
+   "sets": [
+    {
+     "kind": "Construction",
+     "pdf": "https://maps.dot.nh.gov/plan/43275.POP.pdf",
+     "file": "43275.POP"
+    }
+   ]
+  }
+ ]
+}

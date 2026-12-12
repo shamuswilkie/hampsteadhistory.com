@@ -1,0 +1,6 @@
+{
+"note": "Where plan images go on the map (app/js/planoverlay.js): c = middle [lng, lat], s = web map metres per image pixel, a = turn in degrees. Saved by the editor.",
+"fits": {
+"NHDOT/2323.POP-p002": {"c":[-71.2174977,42.9015295],"s":0.21529,"a":-85.209}
+}
+}

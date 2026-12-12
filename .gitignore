@@ -1,2 +1,4 @@
 # Backups the editor (/edit/) makes before saving: kept on your computer only
 app/data/backups/
+# Removed NHDOT sheets' pictures stay in the website folder only (the editor reads them there)
+assets/images/plans/NHDOT/removed/

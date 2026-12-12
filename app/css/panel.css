@@ -77,7 +77,7 @@
    so Off lines up under the other rows' Off */
 .lidar-toggle .control-row > button:first-of-type:nth-last-of-type(2) { grid-column: span 2; }
 
-/* LiDAR's NW / NE / Multi share the first two columns, so Off lines up
+/* LiDAR's NW / NE / Multi (and Plans' All / Deeds / NHDOT) share the first two columns, so Off lines up
    under the other rows' Off */
 .lidar-toggle .lidar-directions {
     grid-column: span 2;
@@ -86,6 +86,8 @@
     gap: 4px;
 }
 .lidar-toggle .lidar-directions button { padding-left: 0; padding-right: 0; min-width: 0; }
+/* Plans' All / Deeds / NHDOT likewise ("NHDOT" is the longest) */
+.lidar-toggle .plan-sets { grid-template-columns: 1fr 1.2fr 1.35fr; }
 
 /* The editor's "NH Walls:" row needs a wider label column */
 .lidar-toggle:has([data-group="nhwalls"]) .control-row {
