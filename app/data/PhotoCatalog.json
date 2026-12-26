@@ -182,7 +182,7 @@
       "dateNotes": "Advertisement in the 1949 bicentennial booklet; car about 1940."
     },
     "Central/Central182-SarahMaryClark-NoyesBook1899.jpg": {
-      "title": "Mary A. & Sarah A. Clark Residence",
+      "title": "Mary A. & Sarah A. Clark residence",
       "address": "182 Central Street",
       "year": "1899",
       "type": "Book Scan",
@@ -410,74 +410,76 @@
       "dateNotes": "Picture on the left with a blank message area: early real photo card, about 1905-1910."
     },
     "EastMain/EastMain203-MorseHouseF1-Photo.jpg": {
-      "title": "Morse House",
+      "title": "Morse house",
       "address": "203 East Main Street",
       "type": "Postcard",
       "process": "Real photo postcard"
     },
     "EastMain/EastMain203-MorseHouseF2-GunstockLane-Photo.jpg": {
-      "title": "Morse House – Gunstock Lane",
+      "title": "Morse house",
       "address": "203 East Main Street",
       "type": "Postcard",
-      "process": "Real photo postcard"
+      "process": "Real photo postcard",
+      "review": true,
+      "reviewNote": "check to see what Gunstock Lane in filename means"
     },
     "EastMain/EastMain203-MorseHouseN1-GeorgeEMorseHoldingHorse-Photo.jpg": {
-      "title": "Morse House – George E. Morse Holding Horse",
+      "title": "Morse house – George E. Morse holding horse",
       "address": "203 East Main Street",
       "type": "Photograph",
       "process": "Photographic print"
     },
     "EastMain/EastMain203-MorseHouseN2-Photo.jpg": {
-      "title": "Morse House",
+      "title": "Morse house",
       "address": "203 East Main Street",
       "type": "Photograph",
       "process": "Photographic print"
     },
     "EastMain/EastMain203-MorseHouseN3-Photo.jpg": {
-      "title": "Morse House N3",
+      "title": "Morse house",
       "address": "203 East Main Street",
       "type": "Postcard",
       "process": "Real photo postcard"
     },
     "EastMain/EastMain203-MorseHouseN4-Photo.jpg": {
-      "title": "Morse House",
+      "title": "Morse house",
       "address": "203 East Main Street",
       "type": "Photograph",
       "process": "Photographic print"
     },
     "EastMain/EastMain203-MorseHouseN5-Photo.jpg": {
-      "title": "Morse House",
+      "title": "Morse house",
       "address": "203 East Main Street",
       "type": "Photograph",
       "process": "Photographic print"
     },
     "EastMain/EastMain203-MorseHouseN6-Photo.jpg": {
-      "title": "Morse House",
+      "title": "Morse house",
       "address": "203 East Main Street",
       "type": "Photograph",
       "process": "Photographic print"
     },
     "EastMain/EastMain203-MorseHouseN7-UncleBrainardsWatchRepairShop-Photo.jpg": {
-      "title": "Morse House – Uncle Brainards Watch Repair Shop",
+      "title": "Morse house with notation \"Uncle Brainard's watch repair shop\"",
       "address": "203 East Main Street",
       "type": "Postcard",
       "process": "Real photo postcard"
     },
     "EastMain/EastMain203-MorseHouseN8-Photo.jpg": {
-      "title": "Morse House",
+      "title": "Morse house",
       "address": "203 East Main Street",
       "type": "Photograph",
       "process": "Photographic print"
     },
     "EastMain/EastMain203-MorseHouseS1-Photo.jpg": {
-      "title": "Morse House",
+      "title": "Morse house",
       "address": "203 East Main Street",
       "type": "Photograph",
       "process": "Cyanotype",
       "dateNotes": "Cyanotype (blue print): usually 1885-1915."
     },
     "EastMain/EastMain203-MorseHouseS2-Photo.jpg": {
-      "title": "Morse House",
+      "title": "Morse house",
       "address": "203 East Main Street",
       "type": "Photograph",
       "process": "Photographic print"
@@ -589,7 +591,7 @@
       "dateNotes": "Same hand-lettered series as Emerson Avenue 144, Main Street 4, Soldiers Monument 24; car about 1915-20."
     },
     "EastRoad/East180-TristramLittleHouse-NoyesBook1899.jpg": {
-      "title": "Tristram Little Residence",
+      "title": "Tristram Little residence",
       "address": "180 East Road",
       "year": "1899",
       "type": "Book Scan",
@@ -617,14 +619,14 @@
       "dateNotes": "Same family album (black pages, white-ink captions) as the East Road, Herbert Mills, J. H. Emerson, Aaron Smith, Isaac Smith, Daniel Emerson and J. T. Little photos."
     },
     "EastRoad/East213-Winter-Photo.jpg": {
-      "title": "Hill Stock Farm in Winter",
+      "title": "Hill Stock Farm in winter",
       "address": "213 East Road",
       "type": "Photograph",
       "process": "Photographic print",
       "dateNotes": "Same family album (black pages, white-ink captions) as the East Road, Herbert Mills, J. H. Emerson, Aaron Smith, Isaac Smith, Daniel Emerson and J. T. Little photos."
     },
     "EastRoad/East250-EdwardNoyes-EzekiahHutchens-NoyesBook1899.jpg": {
-      "title": "Ezekiah Hutchens / Edward Noyes House",
+      "title": "Ezekiah Hutchens / Edward Noyes house",
       "address": "250 East Road",
       "year": "1899",
       "type": "Book Scan",
@@ -636,7 +638,7 @@
       "printedText": "RESIDENCE OF EDWARD F. NOYES. (HUTCHEN'S HOME.)"
     },
     "EastRoad/East276-HerbertMills-Photo.jpg": {
-      "title": "Herbert Mills House",
+      "title": "Herbert Mills house",
       "address": "276 East Road",
       "type": "Photograph",
       "process": "Photographic print",
@@ -644,7 +646,7 @@
       "dateNotes": "Same family album (black pages, white-ink captions) as the East Road, Herbert Mills, J. H. Emerson, Aaron Smith, Isaac Smith, Daniel Emerson and J. T. Little photos."
     },
     "EastRoad/East56-TrudyMcKenneyMartin-FacebookPhoto.jpg": {
-      "title": "Blake/French Farmhouse",
+      "title": "Blake/French farmhouse",
       "address": "56 East Road",
       "year": "c. 1908",
       "type": "Photograph",
@@ -768,7 +770,7 @@
       "process": "Photographic print"
     },
     "Emerson/Emerson111-AlfredPEmerson-NoyesBook1899.jpg": {
-      "title": "Alfred P. Emerson Residence",
+      "title": "Alfred P. Emerson residence",
       "address": "111 Emerson Avenue",
       "year": "1899",
       "type": "Book Scan",
@@ -790,7 +792,7 @@
       "dateNotes": "Barn sign: A. F. EMERSON PINE GROVE FARM."
     },
     "Emerson/Emerson9-JamesHEmerson1-Photo.jpg": {
-      "title": "James H. Emerson House",
+      "title": "James H. Emerson residence",
       "address": "9 Emerson Avenue",
       "type": "Photograph",
       "process": "Photographic print",
@@ -798,7 +800,7 @@
       "dateNotes": "Same family album (black pages, white-ink captions) as the East Road, Herbert Mills, J. H. Emerson, Aaron Smith, Isaac Smith, Daniel Emerson and J. T. Little photos."
     },
     "Emerson/Emerson9-JamesHEmerson2-Photo.jpg": {
-      "title": "James H. Emerson House",
+      "title": "James H. Emerson residence",
       "address": "9 Emerson Avenue",
       "type": "Photograph",
       "process": "Photographic print",
@@ -1170,7 +1172,7 @@
       "printedText": "Main St. Hampstead - 1900"
     },
     "MainStreet/Main-1905-RandallBook1999.jpg": {
-      "title": "Main Street Looking north by Center Cemetery",
+      "title": "Main Street looking north by Center Cemetery",
       "address": "Main Street",
       "year": "1905",
       "type": "Book Scan",
@@ -1243,7 +1245,7 @@
       "printedText": "Main Street - Turn of the Century"
     },
     "MainStreet/Main-DrJosiahCEastman-ImagesOfAmerica338.jpg": {
-      "title": "Dr Josiah C. Eastman Farm",
+      "title": "Dr. Josiah C. Eastman farm",
       "address": "Main Street",
       "type": "Photograph",
       "source": "Images of America book (2024)",
@@ -1252,7 +1254,7 @@
       "itemNo": "338"
     },
     "MainStreet/Main-DrJosiahCEastman-NoyesBook1899.jpg": {
-      "title": "Dr Josiah C. Eastman Residence",
+      "title": "Dr. Josiah C. Eastman residence",
       "address": "Main Street",
       "year": "1899",
       "type": "Book Scan",
@@ -1519,7 +1521,7 @@
       "process": "Book or booklet reproduction"
     },
     "MainStreet/Main111-DustonHouseGilmanInn-ImagesOfAmerica114.jpg": {
-      "title": "Duston House / Gilman Inn",
+      "title": "Duston house / Gilman Inn",
       "address": "111 Main Street",
       "type": "Photograph",
       "source": "Images of America book (2024)",
@@ -1530,7 +1532,7 @@
       "dateNotes": "Car about 1940-41."
     },
     "MainStreet/Main130-FrankAndBeatriceHoward-ImagesOfAmerica102.jpg": {
-      "title": "Frank and Beatrice Howard House",
+      "title": "Frank and Beatrice Howard house",
       "address": "130 Main Street",
       "year": "c. 1950",
       "type": "Photograph",
@@ -1662,7 +1664,7 @@
       "printedText": "Marshall Tavern, Roger's Tavern, Holly Manor. 195 Main St. Picture taken in 1936"
     },
     "MainStreet/Main19-DrIsaacTewksbury-NoyesBook1899.jpg": {
-      "title": "Dr. Isaac Tewksbury Residence",
+      "title": "Dr. Isaac Tewksbury residence",
       "address": "19 Main Street",
       "year": "1899",
       "type": "Book Scan",
@@ -1685,13 +1687,13 @@
       "dateNotes": "Car about 1915-20."
     },
     "MainStreet/Main196-CharlesPresseyHouse-Photo.jpg": {
-      "title": "Charles Pressey House",
+      "title": "Charles Pressey house",
       "address": "196 Main Street",
       "type": "Photograph",
       "process": "Photographic print"
     },
     "MainStreet/Main196-CharlesWPressey-NoyesBook1899.jpg": {
-      "title": "Charles W. Pressey",
+      "title": "Charles W. Pressey residence",
       "address": "196 Main Street",
       "year": "1899",
       "type": "Book Scan",
@@ -1711,7 +1713,7 @@
       "printedText": "CLOW MERE FARM, HAMPSTEAD, N.H. 821."
     },
     "MainStreet/Main27-(MaybeAaronSmith)-Photo.jpg": {
-      "title": "Aaron Smith Residence",
+      "title": "Aaron Smith residence",
       "address": "27 Main Street",
       "type": "Photograph",
       "process": "Photographic print",
@@ -1726,7 +1728,7 @@
       "process": "Book or booklet reproduction"
     },
     "MainStreet/Main29-IsaacSmithHomestead-NoyesBook1899.jpg": {
-      "title": "Isaac Smith Homestead",
+      "title": "Isaac Smith homestead",
       "address": "29 Main Street",
       "year": "1899",
       "type": "Book Scan",
@@ -1736,7 +1738,7 @@
       "publisher": "Harriette E. Noyes"
     },
     "MainStreet/Main29-Photo.jpg": {
-      "title": "Isaac Smith Residence, now owned by Charles W. Bailey",
+      "title": "Isaac Smith residence, now owned by Charles W. Bailey",
       "address": "29 Main Street",
       "type": "Photograph",
       "process": "Photographic print",
@@ -1744,7 +1746,7 @@
       "dateNotes": "Same family album (black pages, white-ink captions) as the East Road, Herbert Mills, J. H. Emerson, Aaron Smith, Isaac Smith, Daniel Emerson and J. T. Little photos."
     },
     "MainStreet/Main29-Postcard.jpg": {
-      "title": "Isaac Smith House",
+      "title": "Isaac Smith house",
       "address": "29 Main Street",
       "year": "before 1907",
       "type": "Postcard",
@@ -1800,7 +1802,7 @@
       "dateNotes": "Room for a message on the picture side: undivided-back card, before March 1907 (when the post office allowed messages on the back)."
     },
     "MainStreet/Main33-RoyalOak-NoyesBook1899.jpg": {
-      "title": "Royal Oak @ Francis H. Sawyer Residence",
+      "title": "Royal Oak @ Francis H. Sawyer residence",
       "address": "33 Main Street",
       "year": "1899",
       "type": "Book Scan",
@@ -1898,7 +1900,7 @@
       "dateNotes": "Model T and Model A era cars, fitting 1933."
     },
     "MainStreet/Main408-CharlesOsgood-NoyesBook1899.jpg": {
-      "title": "Charles Osgood Residence",
+      "title": "Charles Osgood residence",
       "address": "408 Main Street",
       "year": "1899",
       "type": "Book Scan",
@@ -1910,7 +1912,7 @@
       "printedText": "RESIDENCE OF CHARLES OSGOOD."
     },
     "MainStreet/Main408-CharlesOsgoodHouse-DeannaAnthonyPhoto.jpg": {
-      "title": "Charles Osgood House",
+      "title": "Charles Osgood house",
       "address": "408 Main Street",
       "year": "before 1899",
       "type": "Photograph",
@@ -1920,7 +1922,7 @@
       "dateNotes": "Original mounted print of the photo used in the Noyes book (1899): before 1899."
     },
     "MainStreet/Main408-CharlesOsgoodHouse-MuseumPhoto.jpg": {
-      "title": "Charles Osgood House",
+      "title": "Charles Osgood house",
       "address": "408 Main Street",
       "type": "Postcard",
       "source": "Hampstead Historical Museum",
@@ -1933,7 +1935,7 @@
       "process": "Photographic print"
     },
     "MainStreet/Main44-1906-InezWilsonPostcardCollection.jpg": {
-      "title": "Daniel Emerson Residence",
+      "title": "Daniel Emerson residence",
       "address": "44 Main Street",
       "year": "1906",
       "type": "Postcard",
@@ -1999,7 +2001,7 @@
       "dateNotes": "ISAAC RANDALL sign on the store: before about 1912-16."
     },
     "MainStreet/Main66-70-c1913-TrudyMcKenneyMartin-FacebookPhoto.jpg": {
-      "title": "Houses on Main Street in Winter",
+      "title": "Houses on Main Street in winter",
       "address": "66 & 70 Main Street",
       "year": "c. 1913",
       "type": "Photograph",
@@ -2052,7 +2054,7 @@
       "dateNotes": "Same hand-lettered numbered series as The Square No. 30."
     },
     "MainStreet/Main87-Lakeview-NoyesBook1899.jpg": {
-      "title": "Lakeview, George R. Bennette M.D. Residence",
+      "title": "Lakeview, George R. Bennette M.D. residence",
       "address": "87 Main Street",
       "year": "1899",
       "type": "Book Scan",
@@ -2081,7 +2083,7 @@
       "printedText": "MAIN STREET, Hampstead, N. H."
     },
     "MainStreet/Main97-BeatriceJesseDavis-1922-InezWilsonPostcardCollection.jpg": {
-      "title": "Beatrice Jesse Davis Residence",
+      "title": "Beatrice Jesse Davis residence",
       "address": "97 Main Street",
       "year": "1922",
       "type": "Postcard",
@@ -2592,7 +2594,7 @@
       "printedText": "Dist. School #7-then"
     },
     "Schools/District7-EastMain216-1999-RandallBook1999.jpg": {
-      "title": "District 7 Brick School House converted to residence",
+      "title": "District 7 brick School House converted to residence",
       "address": "216 East Main Street",
       "year": "1999",
       "type": "Book Scan",
@@ -2610,7 +2612,7 @@
       "dateNotes": "Photo on a grey card mount: about 1890s-1910s."
     },
     "Schools/District7-EastMain216-RandallBook1999.jpg": {
-      "title": "District 7 Brick School House",
+      "title": "District 7 brick School House",
       "address": "216 East Main Street",
       "type": "Book Scan",
       "source": "Randall book (1999)",
@@ -3062,7 +3064,7 @@
       "dateNotes": "From an album (photo corners)."
     },
     "SunsetLake/WashPondRoad-HousesAcrossSunsetLake-Photo.jpg": {
-      "title": "Wash Pond Road – Houses Across Sunset Lake",
+      "title": "Wash Pond Road – houses across Sunset Lake",
       "address": "Wash Pond Road",
       "type": "Photograph",
       "process": "Photographic print",
@@ -3070,7 +3072,7 @@
       "reviewNote": "needs years/dates"
     },
     "SunsetLake/WashPondRoad-Winter1956-RandallBook1999.jpg": {
-      "title": "Wash Pond Road in Winter @ sharp corner",
+      "title": "Wash Pond Road in winter @ sharp corner",
       "address": "Wash Pond Road",
       "year": "1956",
       "type": "Book Scan",
@@ -3192,7 +3194,7 @@
       "dateNotes": "Snow on the ground and the locomotive still upright on the rails: possibly a different wreck from the 1911 photo."
     },
     "WestHampstead/Main492-WarrenGeorgeHouse-NoyesBook1899.jpg": {
-      "title": "Warren George House",
+      "title": "Warren George residence",
       "address": "492 Main Street",
       "year": "1899",
       "type": "Book Scan",
@@ -3204,7 +3206,7 @@
       "printedText": "RESIDENCE OF WARREN GEORGE."
     },
     "WestHampstead/Main534-IWilliamGeorgeHouse-NoyesBook1899.jpg": {
-      "title": "I. William George Residence",
+      "title": "I. William George residence",
       "address": "534 Main Street",
       "year": "1899",
       "type": "Book Scan",
@@ -3216,7 +3218,7 @@
       "printedText": "RESIDENCE OF I. WILLIAM GEORGE."
     },
     "WestHampstead/Main534-OldGeorgeHomestead-NoyesBook1899.jpg": {
-      "title": "Old George Homestead",
+      "title": "Old George homestead",
       "address": "534 Main Street",
       "year": "1899",
       "type": "Book Scan",
@@ -3320,7 +3322,7 @@
       "printedText": "Spollett's Store and Post Office, West Hampstead, N. H."
     },
     "WestHampstead/Main557-225thAnniversary-1974-Photo.jpg": {
-      "title": "John Ordway House – 225th Hampstead Anniversary",
+      "title": "John Ordway house – 225th Hampstead Anniversary",
       "address": "557 Main Street",
       "year": "1974",
       "type": "Photograph",
@@ -3330,7 +3332,7 @@
       "dateNotes": "Two color snapshots; bunting for the town's 225th anniversary, 1974."
     },
     "WestHampstead/Main557-FallenTree-Photo.jpg": {
-      "title": "John Ordway House, fallen tree",
+      "title": "John Ordway house, fallen tree",
       "address": "557 Main Street",
       "type": "Photograph",
       "source": "Individual Contributor",
@@ -3361,7 +3363,7 @@
       "printedText": "Spollett's store delivery wagon"
     },
     "WestHampstead/Main557-Winter-1998-Photo.jpg": {
-      "title": "John Ordway House in winter",
+      "title": "John Ordway house in winter",
       "address": "557 Main Street",
       "year": "1998",
       "type": "Photograph",
@@ -3380,7 +3382,7 @@
       "dateNotes": "Mailed 1919 (per the file name)."
     },
     "WestHampstead/Main561-NelsonOrdwaysHomestead-NoyesBook1899.jpg": {
-      "title": "Nelson Ordway Homestead",
+      "title": "Nelson Ordway homestead",
       "address": "561 Main Street",
       "year": "1899",
       "type": "Book Scan",
@@ -3500,7 +3502,7 @@
       "dateNotes": "Model T with a gas pump in front. The Randall book gives the address as 615 Main St."
     },
     "WestRoad/BoulderCoveRoad-LutherChaseHomestead-NoyesBook1899.jpg": {
-      "title": "Luther Chase Homestead",
+      "title": "Luther Chase homestead",
       "address": "Boulder Cove Road (now a cellar hole)",
       "year": "1899",
       "type": "Book Scan",
@@ -3511,7 +3513,7 @@
       "process": "Book or booklet reproduction"
     },
     "WestRoad/WestRoad270-JosephGBrownHouse-NoyesBook1899.jpg": {
-      "title": "Joseph G. Brown Residence",
+      "title": "Joseph G. Brown residence",
       "address": "270 West Road",
       "year": "1899",
       "type": "Book Scan",
