@@ -62,7 +62,7 @@ main, .site-header, .site-footer {
 
 .map-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));   /* Three across on wide screens, one on phones */
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));   /* Across on wide screens (as many as fit), one on phones */
     gap: 20px;
 }
 
@@ -117,6 +117,15 @@ main, .site-header, .site-footer {
     font-size: 0.95rem;
     opacity: 0.92;
 }
+
+/* "x Photos, y with Then & Now's" (filled in by tools/landing_counts.py) */
+.map-card-count {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.85rem;
+    opacity: 0.85;
+}
+.map-card-count:empty { display: none; }
 
 /* ---------- Footer ---------- */
 

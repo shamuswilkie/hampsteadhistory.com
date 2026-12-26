@@ -6,10 +6,19 @@
 // while the map position and zoom are shared, so moving between pages keeps
 // you looking at the same place.
 
-import { presetName } from "./presets.js";
+import { preset, presetName, presetShows } from "./presets.js";
 
-// The full map keeps the key it has always used, so its saved choices carry over
-const SETTINGS_KEY = presetName === "full" ? "hampsteadHistory.settings" : "hampsteadHistory.settings." + presetName;
+// The full map keeps the key it has always used, so its saved choices carry over.
+// A page whose rows change can start its saved choices afresh: presets.js
+// "settingsVersion" (a new key, so the old choices are left behind).
+const SETTINGS_KEY = (presetName === "full" ? "hampsteadHistory.settings" : "hampsteadHistory.settings." + presetName) +
+    (preset.settingsVersion ? ".v" + preset.settingsVersion : "");
+
+// The panel row each setting belongs to: a page without that row doesn't save
+// it (its feature is just off there), so the row's default still counts if the
+// page gets the row later
+const ROW_OF = { lidar: "lidar", blend: "lidar", opacity: "lidar", walls: "walls", plans: "plans", markers: "markers",
+    parcels: "parcels", landmarks: "landmarks", photos: "photos" };
 const VIEW_KEY = "hampsteadHistory.view";
 const VIEW_FIELDS = ["center", "zoom"];
 
@@ -43,6 +52,7 @@ export function loadSettings() {
 export function saveSettings(changes) {
     const page = {}, view = {};
     Object.keys(changes).forEach(function (k) {
+        if (ROW_OF[k] && !presetShows(ROW_OF[k])) return;   // Not a row of this page
         (VIEW_FIELDS.includes(k) ? view : page)[k] = changes[k];
     });
     if (Object.keys(page).length) write(SETTINGS_KEY, page);
@@ -57,9 +67,11 @@ export function saveSettings(changes) {
 //   b  basemaps, top first; ":60" is how solid one is (the bottom one is solid);
 //      more than one means Overlay is on. Names as in basemapSlug() below
 //   l  LiDAR: off, or nw/ne with opacity and blend
-//   w  walls, p  plans, m  bounds (markers), t  tax parcels: the panel's choices
+//   w  walls, p  plans, m  bounds (markers), t  tax parcels, k  landmarks:
+//      the panel's choices
 //   y  plan years, from-to
-//   s  the plan or marker whose card is open
+//   s  the open card: plan-N, marker-N or landmark-N; h=1 with a landmark
+//      opens its history too (history.js)
 //   q  a search (search.js), and qm how its matches show: highlight, ghost or hide
 // Opening one shows that view and makes it this page's saved settings (as if
 // you'd chosen it), then the address goes back to plain, so a reload doesn't
@@ -73,7 +85,7 @@ function readSharedLink() {
     if (presetName === "edit") return null;
     let q;
     try { q = new URLSearchParams(location.search); } catch (err) { return null; }
-    const keys = ["v", "b", "l", "w", "p", "m", "t", "y", "s", "q"];
+    const keys = ["v", "b", "l", "w", "p", "m", "t", "k", "y", "s", "q", "h"];
     if (!keys.some(k => q.has(k))) return null;
     const out = {};
     const lower = k => (q.get(k) || "").toLowerCase();
@@ -100,10 +112,11 @@ function readSharedLink() {
     if (["all", "deeds", "nhdot", "images", "off"].includes(lower("p"))) out.plans = lower("p") === "images" ? "ALL" : lower("p").toUpperCase();
     if (["all", "lines", "off"].includes(lower("m"))) out.markers = lower("m").toUpperCase();
     if (["all", "hampstead", "off"].includes(lower("t"))) out.parcels = lower("t").toUpperCase();
+    if (["all", "standing", "off"].includes(lower("k"))) out.landmarks = lower("k").toUpperCase();
     const y = (q.get("y") || "").split("-").map(Number);
     if (y.length === 2 && y.every(Number.isInteger) && y[0] <= y[1]) out.planYears = y;
-    const s = /^(plan|marker)-(\d+)$/.exec(lower("s"));
-    out.pick = s ? { kind: s[1], id: Number(s[2]) } : null;
+    const s = /^(plan|marker|landmark)-(\d+)$/.exec(lower("s"));
+    out.pick = s ? { kind: s[1], id: Number(s[2]), history: s[1] === "landmark" && q.get("h") === "1" } : null;
     const text = (q.get("q") || "").trim().slice(0, 100);
     out.search = text ? { q: text, mode: lower("qm") || "highlight" } : null;
 

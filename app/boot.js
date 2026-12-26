@@ -21,25 +21,35 @@
 
     // Bump this whenever any file in app/ changes, so browsers fetch the new copies.
     // Bump it in the pages' <script src="…/app/boot.js?v=…"> too (map/, lidar/,
-    // plans/, edit/): browsers can keep an unversioned boot.js for hours
-    const VERSION = "132";
+    // plans/, edit/, landmarks/, photos/): browsers can keep an unversioned boot.js for hours
+    const VERSION = "228";
 
     const app = new URL(".", document.currentScript.src).href; // This folder (…/app/)
     const site = new URL("../assets/", document.currentScript.src).href; // The site's shared parts (…/assets/)
     const v = "?v=" + VERSION;
 
+    // Visitor counting (assets/count.js): counts only on the live site, never in the editor
+    if (document.documentElement.dataset.preset !== "edit") {
+        const counter = document.createElement("script");
+        counter.src = site + "count.js" + v;
+        counter.async = true;
+        document.head.appendChild(counter);
+    }
+
     // Map libraries, from CDNs (their addresses include their version numbers)
     const LIBRARY_STYLES = [
         { href: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css", crossOrigin: "" },
         { href: "https://cdn.jsdelivr.net/npm/leaflet.locatecontrol@0.79.0/dist/L.Control.Locate.min.css" },
-        { href: "https://cdnjs.cloudflare.com/ajax/libs/noUiSlider/15.7.1/nouislider.css" }
+        { href: "https://cdnjs.cloudflare.com/ajax/libs/noUiSlider/15.7.1/nouislider.css" },
+        { href: "https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" }
     ];
     const LIBRARY_SCRIPTS = [ // Run in this order
         { src: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js", crossOrigin: "" },
         { src: "https://unpkg.com/esri-leaflet@3.0.12/dist/esri-leaflet.js" },
         { src: "https://unpkg.com/esri-leaflet-vector@4.2.5/dist/esri-leaflet-vector.js" },
         { src: "https://cdn.jsdelivr.net/npm/leaflet.locatecontrol@0.79.0/dist/L.Control.Locate.min.js" },
-        { src: "https://cdnjs.cloudflare.com/ajax/libs/noUiSlider/15.7.1/nouislider.min.js" }
+        { src: "https://cdnjs.cloudflare.com/ajax/libs/noUiSlider/15.7.1/nouislider.min.js" },
+        { src: "https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" }   // Gathers the landmarks (landmarks.js)
     ];
 
     // The editing page (/edit/) also gets Leaflet-Geoman (drawing, editing and
@@ -51,12 +61,12 @@
     }
 
     // Our own styles (app/css/) and code modules (app/js/)
-    const APP_STYLES = ["base", "basemaps", "panel", "walls", "plans", "planoverlay", "markers", "loading", "share", "search", "pick", "tour"].concat(editing ? ["edit"] : []);
+    const APP_STYLES = ["base", "basemaps", "panel", "walls", "plans", "planoverlay", "markers", "landmarks", "photospots", "history", "loading", "share", "search", "pick", "tour", "browse"].concat(editing ? ["edit"] : []);
     const APP_MODULES = ["main", "presets", "settings", "utils", "map", "basemaps",
-                         "lidar", "highlight", "walls", "plans", "planoverlay", "markers", "canvaslayer", "parcels", "nhwalls", "panel", "offline", "loading", "share", "search", "pick", "tour", "edit"];
+                         "lidar", "highlight", "walls", "plans", "planoverlay", "markers", "landmarks", "markdown", "history", "canvaslayer", "parcels", "nhwalls", "panel", "offline", "loading", "share", "search", "pick", "tour", "edit", "photopairs", "gifmaker", "gpsaccuracy", "photospots", "photocatalog", "catalogedit", "browse"];
     // Site-wide parts the map uses too (assets/), versioned the same way
     const SITE_STYLES = ["gallery/gallery"];
-    const SITE_MODULES = ["gallery/gallery"];
+    const SITE_MODULES = ["gallery/gallery", "gallery/compare"];
 
     // The map, its controls and the loading notice
     const MARKUP = `

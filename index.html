@@ -6,8 +6,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Hampstead History</title>
+    <link rel="icon" href="assets/icons/main.svg" type="image/svg+xml">
+    <link rel="icon" href="assets/icons/main-32.png" sizes="32x32" type="image/png">
+    <link rel="apple-touch-icon" href="assets/icons/main-180.png">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2b579a">
     <meta name="description" content="History and maps of Hampstead, New Hampshire.">
     <link rel="stylesheet" href="assets/site.css?v=2">
+    <script src="assets/count.js?v=1" async></script>
 </head>
 <body>
 
@@ -21,6 +27,22 @@
         <h2 id="maps-heading">Explore the maps</h2>
 
         <div class="map-cards">
+            <a class="map-card" href="catalog/" style="background-image: url('assets/images/photos.jpg');">
+                <span class="map-card-text">
+                    <span class="map-card-title">Photo Catalog</span>
+                    <span class="map-card-description">Historic and Then &amp; Now photo browser</span>
+                    <span class="map-card-count" data-count="catalog">354 Photos, 117 with Then &amp; Now&#8217;s</span>
+                </span>
+            </a>
+
+            <a class="map-card" href="photos/" style="background-image: url('assets/images/photomap.jpg');">
+                <span class="map-card-text">
+                    <span class="map-card-title">Photo Map</span>
+                    <span class="map-card-description">Historic and Then &amp; Now photo map</span>
+                    <span class="map-card-count" data-count="map">339 Photos, 117 with Then &amp; Now&#8217;s</span>
+                </span>
+            </a>
+
             <a class="map-card" href="lidar/" style="background-image: url('assets/images/lidar.jpg');">
                 <span class="map-card-text">
                     <span class="map-card-title">LiDAR Map</span>
@@ -34,13 +56,6 @@
                     <span class="map-card-description">Hampstead survey plans since 1911</span>
                 </span>
             </a>
-
-            <a class="map-card" href="map/" style="background-image: url('assets/images/map.jpg');">
-                <span class="map-card-text">
-                    <span class="map-card-title">Basic Map</span>
-                    <span class="map-card-description">Aerial imagery, topo/terrain, and other maps with overlay data</span>
-                </span>
-            </a>
         </div>
     </section>
 
@@ -48,7 +63,7 @@
 </main>
 
 <footer class="site-footer">
-    <p>Button pictures: NH GRANIT (2022 LiDAR hillshade; 2021/2022 and 1962 aerial photography).</p>
+    <p>Button pictures: the Old Meetinghouse, then (J. R. Frost postcard) and now; NH GRANIT (2022 LiDAR hillshade; 2021/2022 and 1962 aerial photography); Esri World Imagery (Photo Map).</p>
 </footer>
 
 </body>

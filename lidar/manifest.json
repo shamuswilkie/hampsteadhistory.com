@@ -1,0 +1,28 @@
+{
+    "name": "Hampstead History – LiDAR Map",
+    "short_name": "LiDAR Map",
+    "description": "Bare-earth terrain of Hampstead, NH from 2022 LiDAR",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#f6f4ef",
+    "theme_color": "#5c4a32",
+    "icons": [
+        {
+            "src": "../assets/icons/lidar-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "../assets/icons/lidar-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "../assets/icons/lidar-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

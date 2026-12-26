@@ -9,7 +9,7 @@
 //     plan listed, docks in the bottom-left corner and stays while you point
 //     at other plans. The x on the card, a tap on empty map, or turning
 //     Plans off closes it.
-//   - Plan numbers with scanned images (assets/images/plans/, indexed in
+//   - Plan numbers with scanned images (assets/images/plans/deeds/, indexed in
 //     app/data/PlanImages.json by tools/build_plan_images.py) are links in the
 //     full card: one opens the gallery (assets/gallery/) at that plan, with the
 //     area's other plans a step away; "View all" opens them all as tiles.
@@ -40,13 +40,16 @@ import { showPlanOnMap, hidePlanOnMap, planOnMapKey } from "./planoverlay.js";
 
 // ---------- Settings ----------
 
-// Year range on the slider. The plans run from 1911 to 2023.
+// Year range on the slider. The plans run from 1911 to 2023; with Landmarks
+// on (landmarks.js), the slider reaches back to the town's settlement.
 const FIRST_YEAR = 1910;
+const EARLIEST_YEAR = 1720;
 const LAST_YEAR = 2030;
+let firstYear = FIRST_YEAR;   // The slider's top: FIRST_YEAR, or EARLIEST_YEAR with Landmarks on
 
 function isYearRange(y) {
     return Array.isArray(y) && y.length === 2 &&
-           y.every(n => Number.isInteger(n) && n >= FIRST_YEAR && n <= LAST_YEAR) && y[0] <= y[1];
+           y.every(n => Number.isInteger(n) && n >= EARLIEST_YEAR && n <= LAST_YEAR) && y[0] <= y[1];
 }
 
 // Saved choices, or this page's defaults (presets.js)
@@ -63,6 +66,9 @@ function setOf(val) {
     return val === "DEEDS" ? "deeds" : val === "NHDOT" ? "nhdot" : null;
 }
 let [yearFrom, yearTo] = isYearRange(saved.planYears) ? saved.planYears : [FIRST_YEAR, LAST_YEAR];
+const savedFrom = yearFrom;   // Kept for when Landmarks reach back (setYearFloor)
+if (yearFrom < FIRST_YEAR) yearFrom = FIRST_YEAR;   // Until then
+if (yearTo < FIRST_YEAR) yearTo = FIRST_YEAR;
 
 // ---------- Plan outlines ----------
 
@@ -254,10 +260,12 @@ function esc(s) {
 
 // ---------- Plan images ----------
 
-const IMAGES_DIR = new URL("../../assets/images/plans/", import.meta.url);
+const IMAGES_DIR = new URL("../../assets/images/plans/deeds/", import.meta.url);
 let planImages = {};   // Match key -> { label, pages: [{ name, file, page, of }] }
 
-fetchJSON(new URL("../data/PlanImages.json", import.meta.url), function (data) {
+// Only on pages whose preset has deedImages (the full map and the editor): on
+// the others the deed plans show without pictures, and no plan number links to them
+if (preset.deedImages) fetchJSON(new URL("../data/PlanImages.json", import.meta.url), function (data) {
     planImages = data.images || {};
     if (pinned) showDocked();   // Its plan numbers can become links now
 });
@@ -308,21 +316,43 @@ function numberHtml(number, full) {
     return `${esc(number)} <span class="plan-info-pages">${entry.pages.length} pages</span>`;
 }
 
-// A plan number's buttons, when it has images (full card only): open it in
-// the gallery, or on the map
+// A plan number's buttons (full card only): open it in the gallery, or on the
+// map, when it has images here; and look it up at the Registry of Deeds
 function buttonsHtml(number, full) {
+    if (!full) return "";
     const entry = imagesFor(number);
-    if (!entry || !full) return "";
-    const onMap = !!pinned && entry.pages.some(p => p.name === planOnMapKey());
+    const onMap = !!entry && !!pinned && entry.pages.some(p => p.name === planOnMapKey());
+    const doc = SHOW_REGISTRY ? registryNumber(number) : "";
     return `<span class="plan-info-buttons">` +
-        `<a href="#" class="plan-info-onmap" data-plan="${esc(number)}" title="Open it in the gallery">${GALLERY_ICON}Gallery</a>` +
-        `<a href="#" class="plan-info-onmap${onMap ? " on" : ""}" data-onmap="${esc(number)}" title="${onMap ? "Take it off the map" : "Show it on the map, lined up with the outline"}">${MAP_ICON}On map</a>` +
+        (entry ?
+            `<a href="#" class="plan-info-onmap" data-plan="${esc(number)}" title="Open it in the gallery">${GALLERY_ICON}Gallery</a>` +
+            `<a href="#" class="plan-info-onmap${onMap ? " on" : ""}" data-onmap="${esc(number)}" title="${onMap ? "Take it off the map" : "Show it on the map, lined up with the outline"}">${MAP_ICON}On map</a>` : "") +
+        (doc ? `<a href="${REGISTRY_URL}" target="_blank" rel="noopener" class="plan-info-onmap" data-registry="${esc(doc)}" ` +
+            `title="Look it up at the Rockingham County Registry of Deeds: opens its search in a new tab, with the document number ${esc(doc)} copied to paste into Document Number">${LINK_ICON}Reg. of Deeds</a>` : "") +
         `</span>`;
+}
+
+// The Rockingham County Registry of Deeds' search. It can't be handed a
+// document number in its address, so the button copies the number to paste in.
+// Off for now (pasting the number in by hand isn't good enough); kept for later:
+// set SHOW_REGISTRY to true to bring the "Reg. of Deeds" button back.
+const SHOW_REGISTRY = false;
+const REGISTRY_URL = "https://ava.fidlar.com/NHRockingham/AvaWeb/#/search";
+
+// A plan number as the registry's Document Number: "(D-)41432" is just
+// 41432; "D-8245/6" (two plans) looks up the first. Others as they are.
+function registryNumber(number) {
+    let n = String(number || "").trim();
+    n = n.replace(/^\([A-Za-z]+-?\)\s*/, "");
+    n = n.replace(/\/.*$/, "").trim();
+    return n;
 }
 
 const GALLERY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>';
 
 const PDF_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zM8 13h8v1.5H8V13zm0 3h8v1.5H8V16zm0-6h3v1.5H8V10z"/></svg>';
+
+const LINK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>';
 
 const MAP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11z"/></svg>';
 
@@ -717,7 +747,9 @@ function pin(layer) {
     }
     showDocked();
     dockedCard.scrollTop = 0;
-    map.fire("planchosen");   // A marker's card closes (markers.js)
+    // A marker's card closes (markers.js); an open history lists the histories (history.js)
+    const props = layer && layer.feature ? layer.feature.properties : {};
+    map.fire("planchosen", { historyTitle: clean(props.PlanName) || "Survey plan" });
 }
 
 // Double click or double tap on a plan: chosen as by a single click (which
@@ -790,11 +822,39 @@ export function unpinPlan() {
     if (pinned) unpin();
 }
 
+// ---------- For the landmarks' histories (history.js) ----------
+
+// A plan: [words](plan:D-12345). Zooms to it; if it's showing, its card
+// opens; its images open in the gallery. False if no plan has that number.
+export function openPlanByNumber(number) {
+    const key = matchKey(number);
+    const plan = allPlans.find(p => splitList(p.layer.feature.properties.PLAN).some(n => matchKey(n) === key));
+    if (!plan) return false;
+    map.fitBounds(plan.layer.getBounds(), { maxZoom: 18, padding: [60, 60] });
+    if (plansLayer.hasLayer(plan.layer) && map.hasLayer(plansLayer)) {
+        pin(plan.layer);
+        openPlanImages(null, "tiles");
+    } else {
+        // Plans are off (or it's outside the years): its outline shows for a while
+        const outline = L.geoJSON(plan.layer.feature, { style: Object.assign({ weight: 4, opacity: 1, fillOpacity: 0.1 }, highlight("chosen", false)), interactive: false, pmIgnore: true });
+        outline.addTo(map);
+        setTimeout(() => map.removeLayer(outline), 6000);
+        const { items, starts } = galleryItems([number].concat(splitList(plan.layer.feature.properties.PLAN)), plan.layer.feature.geometry);
+        if (items.length) openGallery({ title: clean(plan.layer.feature.properties.PlanName) || "Survey plan " + number, items: items, start: starts[number] || 0, layout: "tiles" });
+    }
+    return true;
+}
+
 const canHover = window.matchMedia("(hover: hover)");
 
 dockedCard.addEventListener("click", function (e) {
     if (e.target.closest(".plan-info-close")) unpin();
     if (!pinned) return;
+    const registry = e.target.closest("[data-registry]");
+    if (registry) {   // Opens the registry's search (its own link); the number goes on the clipboard
+        copyRegistryNumber(registry);
+        return;
+    }
     const props = pinned.feature.properties;
     const onMap = e.target.closest("[data-onmap]");
     if (onMap) {
@@ -819,6 +879,18 @@ dockedCard.addEventListener("click", function (e) {
         openPlanImages(link.dataset.plan || null);
     }
 });
+
+function copyRegistryNumber(btn) {
+    const doc = btn.dataset.registry;
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(doc).then(function () {
+        const label = btn.lastChild;
+        if (!label || label.nodeType !== 3) return;
+        label.textContent = doc + " copied";
+        btn.classList.add("on");
+        setTimeout(function () { label.textContent = "Reg. of Deeds"; btn.classList.remove("on"); }, 4000);
+    }).catch(() => { /* Not copied: they can type it */ });
+}
 
 // A tap or click on empty map closes the docked card, except a tap that
 // just closes the open basemap list (the list closes as the tap starts, so
@@ -860,9 +932,11 @@ document.body.appendChild(yearSlider);
 
 let builtLabelStep = 0;   // Years between labelled marks on the slider as built
 
-// Label every decade when there's room, otherwise every 20 years
+// Label every decade when there's room, otherwise every 20 years (every 50
+// or 100 over the longer range)
 function labelStep() {
-    return yearSlider.clientHeight >= 300 ? 10 : 20;
+    const tall = yearSlider.clientHeight >= 300;
+    return LAST_YEAR - firstYear > 150 ? (tall ? 50 : 100) : (tall ? 10 : 20);
 }
 
 function buildYearSlider() {
@@ -871,10 +945,10 @@ function buildYearSlider() {
     builtLabelStep = step;
 
     const decades = [];
-    for (let y = FIRST_YEAR; y <= LAST_YEAR; y += 10) decades.push(y);
+    for (let y = firstYear; y <= LAST_YEAR; y += 10) decades.push(y);
 
     noUiSlider.create(yearSlider, {
-        range: { min: FIRST_YEAR, max: LAST_YEAR },
+        range: { min: firstYear, max: LAST_YEAR },
         orientation: "vertical",          // Oldest at the top
         start: [yearFrom, yearTo],
         step: 1,
@@ -894,6 +968,7 @@ function buildYearSlider() {
         yearTo = Number(values[1]);
         applyYears();
         hideLabelsNearHandles();
+        map.fire("yearschange");   // Landmarks (landmarks.js)
     });
 
     // Remember the range once the user lets go
@@ -906,7 +981,7 @@ function buildYearSlider() {
 // labels they'd overlap
 function hideLabelsNearHandles() {
     const CLEARANCE = 20;   // Pixels between a handle's label and a decade label
-    const yearsNear = CLEARANCE * (LAST_YEAR - FIRST_YEAR) / Math.max(1, yearSlider.clientHeight);
+    const yearsNear = CLEARANCE * (LAST_YEAR - firstYear) / Math.max(1, yearSlider.clientHeight);
     yearSlider.querySelectorAll(".noUi-value").forEach(function (el) {
         const v = Number(el.textContent);
         el.classList.toggle("near-handle", Math.abs(v - yearFrom) < yearsNear || Math.abs(v - yearTo) < yearsNear);
@@ -930,6 +1005,25 @@ function updateContrast() {
 map.on("baselayerchange", updateContrast);
 map.on("lidarchange", updateContrast);
 updateContrast();
+
+// The years on the slider now
+export function yearRange() {
+    return [yearFrom, yearTo];
+}
+
+// Reach back to EARLIEST_YEAR (Landmarks on) or not. A handle at the old top
+// moves to the new one; handles above the new top come down to it.
+export function setYearFloor(early) {
+    const floor = early ? EARLIEST_YEAR : FIRST_YEAR;
+    if (floor === firstYear) return;
+    if (yearFrom === firstYear) yearFrom = early && savedFrom < FIRST_YEAR ? savedFrom : floor;
+    if (yearFrom < floor) yearFrom = floor;
+    if (yearTo < floor) yearTo = floor;
+    firstYear = floor;
+    if (yearSlider.noUiSlider) buildYearSlider();
+    applyYears();
+    map.fire("yearschange");
+}
 
 // ---------- On / off ----------
 

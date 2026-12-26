@@ -21,6 +21,7 @@
 //   search.js    Search button: find plans (and walls, in the editor) by their details
 //   pick.js      Which plan or marker the mouse or a click means, when they overlap
 //   tour.js      Tours: walk-throughs that play on the map (? button, ?tour= links)
+//   browse.js    /photos/ and /landmarks/: the browser down the left (photocatalog.js: photo details)
 //
 // The version number for these files is in app/boot.js.
 
@@ -31,8 +32,11 @@ import { setupLoadingIndicator } from "./loading.js";
 import "./share.js";
 import { setupSearch } from "./search.js";
 import "./tour.js";
+import { preset } from "./presets.js";
 
 setupLoadingIndicator();
 setupPanel();
 setupOffline();
 setupSearch();
+// /photos/ and /landmarks/: the browser down the left (browse.js)
+if (preset.browse) import("./browse.js").then(m => m.setupBrowse(preset.browse)).catch(err => console.error(err));

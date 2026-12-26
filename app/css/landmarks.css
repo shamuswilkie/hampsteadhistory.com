@@ -1,0 +1,250 @@
+/* Landmarks (app/js/landmarks.js): round pins with a symbol for each type,
+   their names when zoomed in, the numbered circles they gather into when
+   zoomed out, and their card. */
+
+.leaflet-marker-icon.lm-icon {
+    background: none;
+    border: none;
+}
+
+.lm-pin {
+    width: 26px;
+    height: 26px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: var(--lm-color);
+    border: 2px solid #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .45);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform .12s ease;
+}
+
+.lm-pin svg {
+    width: 15px;
+    height: 15px;
+}
+
+.lm-icon:hover .lm-pin,
+.lm-chosen .lm-pin {
+    transform: scale(1.18);
+}
+
+.lm-chosen .lm-pin {
+    border-color: #ffeb3b;
+    box-shadow: 0 0 0 3px rgba(255, 235, 59, .55), 0 1px 4px rgba(0, 0, 0, .45);
+}
+
+/* Private ones (Access): a small badge on the pin's corner */
+.lm-badge {
+    position: absolute;
+    right: -5px;
+    bottom: -5px;
+    width: 14px;
+    height: 14px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: #fff;
+    color: #333;
+    border: 1px solid rgba(0, 0, 0, .35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.lm-badge svg {
+    width: 10px;
+    height: 10px;
+}
+
+.lm-badge-lock {
+    color: #b71c1c;
+}
+
+.lm-tip-access {
+    font-size: 11.5px;
+    color: #555;
+}
+
+/* The one being edited (edit.js): ringed in the editor's blue, and grabbable */
+.lm-editing .lm-pin {
+    border-color: #00B7FF;
+    box-shadow: 0 0 0 3px rgba(0, 183, 255, .6), 0 1px 4px rgba(0, 0, 0, .45);
+    cursor: move;
+}
+
+/* Gone by the slider's later year */
+.lm-gone .lm-pin {
+    border-color: #e0e0e0;
+}
+
+/* Search (search.js): matches ringed in the search's green (highlight.js
+   HIGHLIGHT.match), the rest faded. The fading is on the icon's insides:
+   the numbered circles (Leaflet.markercluster) set the icon's own opacity
+   as they gather and spread them, which would undo it there */
+.lm-match .lm-pin {
+    box-shadow: 0 0 0 4px rgba(0, 226, 91, .85), 0 1px 4px rgba(0, 0, 0, .45);
+}
+
+.lm-ghost .lm-pin,
+.lm-ghost .lm-badge,
+.lm-ghost .lm-label {
+    opacity: .3;
+}
+
+/* A numbered circle with a match in it: ringed the same; one whose every
+   landmark is faded: faded too (landmarks.js clusterIcon) */
+.lm-cluster.cl-match div {
+    box-shadow: 0 0 0 4px rgba(0, 226, 91, .85), 0 1px 5px rgba(0, 0, 0, .5);
+}
+.lm-cluster.cl-ghost div {
+    opacity: .3;
+}
+
+/* Names under the icons, zoomed in (the map gets lm-labels) */
+.lm-label {
+    display: none;
+    position: absolute;
+    left: 50%;
+    top: 29px;                     /* Under the pin */
+    transform: translateX(-50%);
+    width: 110px;                  /* Long names wrap onto a few short lines */
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: break-word;
+    font: 600 11.5px/1.15 system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #fff;
+    text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 2px #000;
+    pointer-events: none;
+}
+
+.lm-labels .lm-label {
+    display: block;
+}
+
+/* Numbered circles, zoomed out (Leaflet.markercluster) */
+.leaflet-marker-icon.lm-cluster {
+    background: none;
+    border: none;
+}
+
+.lm-cluster div {
+    width: 34px;
+    height: 34px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: rgba(40, 40, 48, .85);
+    border: 2px solid #fff;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, .5);
+    color: #fff;
+    font: 700 13px/30px system-ui, -apple-system, "Segoe UI", sans-serif;
+    text-align: center;
+}
+
+/* Hover */
+.lm-tip {
+    font-size: 12.5px;
+    white-space: normal;           /* Leaflet's are one line: these wrap */
+    width: max-content;
+    max-width: 260px;
+}
+
+.lm-tip-address,
+.lm-tip-summary,
+.lm-tip-later {
+    margin-top: 4px;
+    line-height: 1.35;
+}
+
+.lm-tip-address { color: #555; }
+
+.lm-tip-summary {                  /* The card has it all */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
+    overflow: hidden;
+}
+
+.leaflet-tooltip.lm-tip { opacity: 1 !important; }
+
+/* Just opened by a click: a second click (a double-click) goes through to the pin (landmarks.js) */
+.plan-info.landmark-card.lm-card-passing { pointer-events: none; }
+
+/* While the history panel is open, it shows what the card would (history.js) */
+body.history-open .plan-info.landmark-card { display: none; }
+
+/* Its card: as tall as the page allows (it doesn't scroll unless it must) */
+.plan-info.landmark-card {
+    max-height: calc(100vh - 85px);   /* Up to just under the top-left buttons */
+    width: min(350px, calc(100vw - var(--gallery-dock, 0px) - var(--history-dock, 0px) - 110px));   /* Its buttons fit on one line */
+    max-width: none;
+    min-width: 220px;              /* Readable even with the history and gallery both beside the map */
+}
+
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    .plan-info.landmark-card {
+        max-height: calc(100vh - 220px);   /* Above the row of map buttons, below the top ones */
+    }
+}
+
+/* The card (shares the plans' card look, plans.css) */
+.landmark-card .lm-card-head {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+}
+
+.lm-card-icon {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--lm-color);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
+}
+
+.lm-card-address,
+.lm-card-later,
+.lm-card-summary,
+.lm-card-sources {
+    margin-top: 6px;
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+.lm-card-access {
+    margin-top: 6px;
+    font-size: 12.5px;
+    color: #2e7d32;
+}
+
+.lm-card-access.lm-card-private {
+    color: #b71c1c;
+}
+
+.lm-card-address {
+    color: #555;
+}
+
+.lm-card-sources {
+    color: #666;
+    font-size: 11.5px;
+}
+
+.lm-card-seed {
+    margin-top: 8px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    background: #fff8e1;
+    color: #7a5a00;
+    font-size: 11.5px;
+}

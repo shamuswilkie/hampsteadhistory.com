@@ -5,6 +5,7 @@ import { map, bottomButtonsRow } from "./map.js";
 import { saved, saveSettings, basemapSlug } from "./settings.js";
 import { preset } from "./presets.js";
 import { autoClose } from "./utils.js";
+import { serverDown, serverOf, storedShare } from "./loading.js";
 
 // ESRI Basemaps
 
@@ -793,7 +794,7 @@ const basemapLayers = {
     "USA USGS 7.5′ Topo (1979–1988)": L.esri.tiledMapLayer({
         url: "https://server.arcgisonline.com/ArcGIS/rest/services/USA_Topo_Maps/MapServer",
         maxNativeZoom: 15,
-        maxZoom: 18,
+        maxZoom: 22,   // Stretched beyond its own detail (15) to the map's deepest zoom, rather than vanishing
         attribution: "Esri, National Geographic, USGS"
     }),
     // 1:24,000 sheets: Sandown and Kingston (1981, the north half of town) and
@@ -1047,8 +1048,52 @@ function esc(text) {
 
 // A basemap's name in the list, with a star for the clearest
 function nameHtml(name) {
-    return esc(name) + (BEST_BASEMAPS.has(name) ? ' <span class="basemap-star" title="Among the clearest: fine detail, flown with the leaves off">★</span>' : "");
+    return esc(name) + (BEST_BASEMAPS.has(name) ? ' <span class="basemap-star" title="Among the clearest: fine detail, flown with the leaves off">★</span>' : "") +
+        serviceMarkHtml(name);
 }
+
+// ---------- A server that's down (loading.js) ----------
+// Its basemaps are marked: "down" (can't load here), "partly saved" (some of
+// this view's tiles are stored in this browser) or "saved here" (all of them
+// are, so it still shows). Worked out again as the map moves, while it's down.
+const serviceMarks = {};   // Basemap name -> "down", "partly" or "saved"
+const MARK_TEXT = {
+    down: ["down", "isn't responding: this can't load right now"],
+    partly: ["partly saved", "isn't responding: only the parts of this view you've seen before (saved in this browser) will show"],
+    saved: ["saved here", "isn't responding, but this view is saved in this browser, so it still shows"]
+};
+function serviceMarkHtml(name) {
+    const mark = serviceMarks[name];
+    if (!mark) return "";
+    const server = serverOf(basemapLayers[name]);
+    return ` <span class="basemap-svc basemap-svc-${mark}" title="${esc(server + " " + MARK_TEXT[mark][1])}">${MARK_TEXT[mark][0]}</span>`;
+}
+
+let marksRun = 0;
+async function updateServiceMarks() {
+    const run = ++marksRun;
+    const next = {};
+    for (const name of Object.keys(basemapLayers)) {
+        const layer = basemapLayers[name];
+        if (!(layer instanceof L.TileLayer) || !serverDown(serverOf(layer))) continue;
+        const share = await storedShare(layer);
+        if (run !== marksRun) return;   // The map moved on meanwhile
+        next[name] = share >= 0.999 ? "saved" : share > 0 ? "partly" : "down";
+    }
+    const changed = Object.keys(next).length !== Object.keys(serviceMarks).length || Object.keys(next).some(n => next[n] !== serviceMarks[n]);
+    if (!changed) return;
+    Object.keys(serviceMarks).forEach(n => delete serviceMarks[n]);
+    Object.assign(serviceMarks, next);
+    layersControl._render();
+    if (layersControl._container.classList.contains("leaflet-control-layers-expanded")) layersControl.expand();
+}
+let marksTimer = null;
+function scheduleServiceMarks() {
+    clearTimeout(marksTimer);
+    marksTimer = setTimeout(updateServiceMarks, 300);
+}
+map.on("servicestatus", scheduleServiceMarks);
+map.on("moveend", function () { if (Object.keys(serviceMarks).length) scheduleServiceMarks(); });
 
 let listHeld = false;   // True: the list stays open (a tour is showing it; tour.js)
 
@@ -1271,6 +1316,28 @@ export function holdBasemapList(on) {
 
 export function basemapControlElement() {
     return layersControl.getContainer();
+}
+
+// ---------- For the landmarks' histories (history.js) ----------
+
+// [words](basemap:Chace Hampstead (1857)): that basemap alone (Overlay off).
+// Its name as in the list (any case), an old name, or its link name
+// (chace-hampstead-1857). False if there's none by that name.
+export function showBasemap(name) {
+    const want = String(name || "").trim();
+    let found = known(newName(want)) ? newName(want) : null;
+    if (!found) {
+        const slug = basemapSlug(want);
+        found = Object.keys(basemapLayers).find(n => basemapSlug(n) === slug) ||
+                (Object.keys(RENAMED).find(old => basemapSlug(old) === slug) && RENAMED[Object.keys(RENAMED).find(old => basemapSlug(old) === slug)]) || null;
+    }
+    if (!found) return false;
+    overlay = false;
+    stack = [found];
+    currentBasemapName = found;
+    apply();
+    layersControl._render();
+    return true;
 }
 
 // Like the settings panel, the open list closes on a tap elsewhere or after

@@ -41,7 +41,9 @@
     box-sizing: border-box;
 }
 
-.edit-panel button {
+.edit-panel button,
+.edit-writer button,
+.edit-writer select {
     font: inherit;
     padding: 4px 9px;
     border: 1px solid #999;
@@ -50,16 +52,19 @@
     cursor: pointer;
 }
 
-.edit-panel button:hover:not(:disabled) { background: #e6e6e6; }
+.edit-panel button:hover:not(:disabled),
+.edit-writer button:hover:not(:disabled):not(.on):not(.edit-primary) { background: #e6e6e6; }
 .edit-panel button:disabled { opacity: 0.45; cursor: default; }
 
-.edit-panel .edit-primary {
+.edit-panel .edit-primary,
+.edit-writer .edit-primary {
     background: #2b6cb0;
     border-color: #2b6cb0;
     color: #fff;
     font-weight: 600;
 }
-.edit-panel .edit-primary:hover:not(:disabled) { background: #245a93; }
+.edit-panel .edit-primary:hover:not(:disabled),
+.edit-writer .edit-primary:hover:not(:disabled) { background: #245a93; }
 
 .edit-folder-name {
     flex: 1 1 auto;
@@ -278,10 +283,32 @@ body:has(.leaflet-control-layers-expanded) .edit-panel { display: none; }
     display: flex;
     align-items: center;
     gap: 4px;
+    padding: 2px 0;
+    border-radius: 4px;
+    cursor: grab;
+    touch-action: none;            /* Dragged to reorder (edit.js) */
+    user-select: none;
+}
+.edit-photo:hover { background: #f3f7fb; }
+.edit-photo.dragging {
+    cursor: grabbing;
+    background: #e3f2fd;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.25);
+    position: relative;
+    z-index: 1;
+}
+.edit-photo-grip {
+    flex: 0 0 auto;
+    width: 12px;
+    color: #999;
+    font-size: 14px;
+    line-height: 1;
+    text-align: center;
 }
 .edit-photo img {
     width: 44px;
     height: 44px;
+    pointer-events: none;          /* The row is dragged, not the picture */
     object-fit: cover;
     border-radius: 3px;
     background: #eee;
@@ -291,13 +318,198 @@ body:has(.leaflet-control-layers-expanded) .edit-panel { display: none; }
     flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;       /* Long names wrap, up to three lines */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
     font-size: 12px;
+    line-height: 1.25;
 }
 .edit-panel .edit-photo .edit-icon { width: 24px; height: 24px; font-size: 14px; }
 .edit-panel .edit-photo .edit-icon.on { color: #e6a700; }
 .edit-photo-add { display: flex; align-items: center; gap: 4px; }
+.edit-panel .edit-photo-convert,
+.edit-panel .edit-photo-arrange { align-self: flex-start; font-size: 12px; padding: 3px 8px; margin: 2px 0; }
+
+/* Photos, larger (edit.js): over the whole page */
+.edit-sorter {
+    --tile: 280px;
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: flex;
+    flex-direction: column;
+    background: rgba(24, 24, 24, 0.97);
+    color: #eee;
+    font: 13px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.edit-sorter-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 10px 14px;
+    border-bottom: 1px solid #444;
+}
+.edit-sorter-title { font-size: 15px; }
+.edit-sorter-hint { color: #aaa; flex: 1 1 auto; }
+.edit-sorter-size { display: flex; align-items: center; gap: 6px; }
+.edit-sorter-bar button {
+    padding: 5px 14px;
+    border: 1px solid #777;
+    border-radius: 4px;
+    background: #333;
+    color: #eee;
+    font: inherit;
+    cursor: pointer;
+}
+.edit-sorter-bar .edit-sorter-done { background: #1976d2; border-color: #1976d2; color: #fff; font-weight: 600; }
+.edit-sorter-grid {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr));
+    gap: 12px;
+    padding: 14px;
+    align-content: start;
+}
+.edit-sorter-tile {
+    display: flex;
+    flex-direction: column;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    background: #2e2e2e;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+.edit-sorter-tile:hover { border-color: #666; }
+.edit-sorter-tile.dragging {
+    cursor: grabbing;
+    border-color: #64b5f6;
+    opacity: 0.6;
+}
+.edit-sorter-pic {
+    height: calc(var(--tile) * 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+}
+.edit-sorter-pic img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+}
+.edit-sorter-pic img.edit-photo-missing { display: none; }
+/* A Then & Now's fade (sorterPicture): its pictures on top of each other, each fitted */
+.edit-sorter-pic .pair-fade {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    /* Fixed-size cell, so the pictures' max-height has a height to go by
+       (with auto rows, tall pictures spilled out of the tile) */
+    grid-template: minmax(0, 100%) / minmax(0, 100%);
+    place-items: center;
+}
+.edit-sorter-pic .pair-fade > img {
+    grid-area: 1 / 1;
+    position: static;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 0;
+}
+.edit-sorter-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px 6px;
+}
+.edit-sorter-num {
+    flex: 0 0 auto;
+    min-width: 22px;
+    padding: 1px 5px;
+    border-radius: 10px;
+    background: #555;
+    text-align: center;
+    font-weight: 600;
+}
+.edit-sorter-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    color: #ccc;
+}
+.edit-sorter-star {
+    flex: 0 0 auto;
+    border: 0;
+    background: none;
+    color: #bbb;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+.edit-sorter-star.on { color: #ffc107; }
+.edit-sorter-tn {
+    flex: 0 0 auto;
+    border: 0;
+    background: none;
+    color: #888;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+}
+.edit-sorter-tn.on { color: #64b5f6; }
+.edit-sorter-tn:hover { color: #fff; }
+.edit-sorter-remove {
+    flex: 0 0 auto;
+    border: 0;
+    background: none;
+    color: #999;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+}
+.edit-sorter-remove:hover { color: #ef5350; }
+.edit-sorter-add { display: flex; align-items: center; gap: 6px; }
+.edit-sorter-add select {
+    max-width: 260px;
+    padding: 4px 6px;
+    border: 1px solid #777;
+    border-radius: 4px;
+    background: #333;
+    color: #eee;
+    font: inherit;
+}
+.edit-sorter-bar button:disabled { opacity: 0.5; cursor: default; }
+.edit-sorter-empty { margin: 30px; color: #aaa; text-align: center; }
+.edit-sorter-empty[hidden] { display: none; }
+.edit-sorter-view {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.94);
+    cursor: zoom-out;
+}
+.edit-sorter-view[hidden] { display: none; }
+.edit-sorter-view img {
+    max-width: 100%;
+    max-height: calc(100% - 30px);
+    object-fit: contain;
+}
+.edit-sorter-view-name { color: #ccc; }
 .edit-photos select { flex: 1 1 auto; min-width: 0; }
 .edit-panel .edit-photo-add .edit-icon { width: 28px; height: 24px; font-size: 14px; font-weight: bold; }
 
@@ -388,3 +600,592 @@ body:has(.leaflet-control-layers-expanded) .edit-panel { display: none; }
 .edit-sheets-step { font-size: 12.5px; line-height: 1.35; margin-bottom: 6px; color: #333; }
 .edit-sheets-choose[hidden], .edit-sheets-placing[hidden] { display: none; }
 .edit-sheets-count { text-align: center; font-size: 11.5px; color: #666; margin-top: 2px; }
+
+/* ---------- Landmark histories: the writing panel (edit.js) ---------- */
+
+.edit-history-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 2px 0 4px;
+}
+
+.edit-history-status {
+    color: #555;
+}
+
+.edit-writer {
+    position: fixed;
+    z-index: 1050;                 /* Above the map and the editor's panel; the gallery goes over it */
+    top: 64px;
+    right: 10px;
+    bottom: 26px;
+    left: 340px;                   /* Set beside the editor's panel (placeWriter) */
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .35);
+    font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+}
+
+.edit-writer[hidden] {
+    display: none;
+}
+
+.edit-writer-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-bottom: 1px solid #e5e5e5;
+}
+
+.edit-writer-title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.edit-writer-modes {
+    display: inline-flex;
+}
+
+.edit-writer-modes button {
+    border-radius: 0;
+    margin-left: -1px;
+}
+
+.edit-writer-modes button:first-child { border-radius: 4px 0 0 4px; }
+.edit-writer-modes button:last-child { border-radius: 0 4px 4px 0; }
+
+.edit-writer-modes button.on {
+    background: #00B7FF;
+    border-color: #0096d1;
+    color: #fff;
+}
+
+.edit-writer-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 6px 10px;
+    border-bottom: 1px solid #e5e5e5;
+    background: #fafafa;
+}
+
+.edit-writer-tools button,
+.edit-writer-tools select {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 12.5px;
+}
+
+.edit-writer-tools select {
+    max-width: 180px;
+}
+
+.edit-writer-help {
+    padding: 8px 12px;
+    border-bottom: 1px solid #e5e5e5;
+    background: #fffbea;
+    line-height: 1.7;
+}
+
+.edit-writer-help code {
+    padding: 0 3px;
+    border-radius: 3px;
+    background: #f1ead0;
+    font-size: 12px;
+}
+
+.edit-writer-body {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+}
+
+.edit-writer-text {
+    flex: 1;
+    min-width: 0;
+    resize: none;
+    border: 0;
+    padding: 14px 16px;
+    font: 14px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color: #222;
+    outline: none;
+}
+
+.edit-writer-preview {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    border-left: 1px solid #e5e5e5;
+    background: #fbfaf7;
+    font: 15px/1.6 Georgia, "Times New Roman", serif;
+    color: #222;
+}
+
+.edit-writer[data-mode="write"] .edit-writer-preview { display: none; }
+.edit-writer[data-mode="preview"] .edit-writer-text { display: none; }
+.edit-writer[data-mode="preview"] .edit-writer-preview { border-left: 0; }
+
+.edit-writer-preview .history-article {
+    max-width: 680px;
+    margin: 0 auto;
+}
+
+.edit-writer-foot {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 12px;
+    border-top: 1px solid #e5e5e5;
+    color: #666;
+    font-size: 12px;
+}
+
+/* A photo's Then & Now button (edit.js): blue once it has a pair */
+.edit-panel .edit-photo .edit-photo-tn.on { color: #1976d2; }
+
+/* The Then & Now dialog (edit.js): the pair large on the left, its settings on the right */
+.edit-tn .edit-tn-modes { display: flex; gap: 4px; }
+.edit-tn .edit-sorter-bar .edit-tn-mode {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 34px;
+    padding: 0;
+}
+.edit-tn .edit-sorter-bar .edit-tn-mode.on { background: #1976d2; border-color: #1976d2; }
+.edit-tn .edit-sorter-bar .edit-tn-mode:disabled { opacity: 0.4; cursor: default; }
+.edit-tn-mode svg { width: 22px; height: 22px; fill: currentColor; }
+.edit-tn-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+}
+.edit-tn-view {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 14px;
+}
+.edit-tn-empty {
+    position: absolute;
+    left: 50%;
+    top: 40%;
+    transform: translate(-50%, -50%);
+    max-width: 420px;
+    color: #bbb;
+    text-align: center;
+    font-size: 15px;
+}
+.edit-tn-empty[hidden] { display: none; }
+.edit-tn-side {
+    flex: 0 0 300px;
+    overflow-y: auto;
+    padding: 6px 16px 16px;
+    border-left: 1px solid #444;
+    background: #222;
+}
+.edit-tn-side h3 { margin: 14px 0 8px; font-size: 14px; }
+.edit-tn-side label { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+.edit-tn-side input[type="number"] { width: 64px; }
+.edit-tn-side select,
+.edit-tn-side input[type="number"] {
+    padding: 3px 5px;
+    border: 1px solid #666;
+    border-radius: 4px;
+    background: #333;
+    color: #eee;
+    font: inherit;
+}
+.edit-tn-side button {
+    padding: 5px 12px;
+    border: 1px solid #777;
+    border-radius: 4px;
+    background: #333;
+    color: #eee;
+    font: inherit;
+    cursor: pointer;
+}
+.edit-tn-side button:disabled { opacity: 0.45; cursor: default; }
+.edit-tn-side button[hidden] { display: none; }
+.edit-tn-side .edit-tn-primary { background: #1976d2; border-color: #1976d2; color: #fff; font-weight: 600; }
+.edit-tn-note { color: #aaa; font-size: 12px; line-height: 1.45; }
+.edit-tn-note code { color: #ddd; overflow-wrap: anywhere; }
+.edit-tn-pick {
+    display: grid;
+    grid-template-columns: 44px 1fr auto;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 0;
+}
+.edit-tn-pick span { color: #aaa; }
+.edit-tn-pick button { white-space: nowrap; }
+.edit-tn-pick button[hidden] { display: none; }
+.edit-tn-pick [data-tn="drop2"] { grid-column: 3; }   /* Then2's Remove: under its Choose…, as wide */
+.edit-tn-pick b { font-weight: 500; font-size: 12px; overflow-wrap: anywhere; }
+.edit-tn-row { display: flex; gap: 6px; margin-top: 8px; }
+.edit-tn-warn,
+.edit-tn-warn-inline { color: #ffb74d; font-size: 12px; line-height: 1.45; }
+.edit-tn-warn[hidden] { display: none; }
+.edit-tn-gif-status { font-size: 12px; line-height: 1.5; color: #ccc; }
+.edit-tn-gif-status a { color: #90caf9; }
+.edit-tn-check input { margin: 0; }
+
+/* The writing panel's Photo… form (edit.js choosePhoto): over the panel */
+.edit-writer-photo {
+    position: absolute;
+    left: 50%;
+    top: 90px;
+    transform: translateX(-50%);
+    z-index: 5;
+    width: min(440px, calc(100% - 32px));
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid #bbb;
+    border-radius: 6px;
+    background: #fff;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
+    font: 13px/1.35 system-ui, sans-serif;
+    color: #222;
+}
+.edit-writer-photo[hidden] { display: none; }
+.edit-writer-photo fieldset { margin: 10px 0 0; padding: 6px 10px 8px; border: 1px solid #ddd; border-radius: 4px; }
+.edit-writer-photo fieldset[hidden] { display: none; }
+.edit-writer-photo legend { padding: 0 4px; color: #555; }
+.edit-writer-photo label { display: block; margin: 3px 0; cursor: pointer; }
+.edit-writer-photo-pick { margin-top: 6px; }
+.edit-writer-photo-pick select { width: 100%; }
+.edit-writer-photo-name { overflow-wrap: anywhere; color: #1565c0; }
+.edit-writer-photo-note { margin-top: 4px; font-size: 12px; color: #777; }
+.edit-writer-photo-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+/* Added / Last updated (edit.js): a date, and 📅 for today */
+.edit-date { display: flex; align-items: center; gap: 6px; }
+.edit-date input[type="date"] { flex: 1 1 auto; min-width: 0; }
+.edit-panel .edit-today { width: 28px; height: 24px; font-size: 14px; }
+.edit-field input[type="date"] { font-weight: normal; font: inherit; font-weight: normal; }
+
+/* A landmark's cameras (edit.js camerasHtml) */
+.edit-field-title { font-weight: 600; font-size: 12px; }
+.edit-cams { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
+.edit-cam {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: baseline;
+    gap: 6px;
+    padding: 2px 4px;
+    border-radius: 3px;
+    font-weight: normal !important;
+    font-size: 12.5px !important;
+    cursor: pointer;
+}
+.edit-cam:hover { background: #fff3e0; }
+.edit-cam.on .edit-cam-name { font-weight: 600; }
+.edit-cam input { flex: 0 0 auto; margin: 0; }
+.edit-cam-name { flex: 1 1 calc(100% - 24px); min-width: 0; overflow-wrap: anywhere; }
+.edit-cam { flex-wrap: wrap; row-gap: 0; }
+.edit-cam-meta { flex: 0 0 100%; padding-left: 19px; color: #888; font-size: 11px; }
+.edit-cams-buttons { display: flex; gap: 6px; margin-top: 4px; }
+.edit-cams-buttons button { padding: 2px 8px; font-size: 12px; }
+.edit-cams-buttons button.on { background: #ff8f00; border-color: #ff8f00; color: #fff; }
+.edit-cams-note { margin-top: 4px; padding: 4px 6px; border-radius: 3px; background: #fff8e1; font-size: 12px; }
+.edit-cams-note button { padding: 1px 8px; font-size: 12px; }
+
+/* A landmark's photos: 📷 from its cameras; 👁 hidden on the website (dimmed, eye struck through) */
+.edit-photo-cam { flex: 0 0 auto; font-size: 12px; }
+.edit-photo.edit-photo-hidden img,
+.edit-photo.edit-photo-hidden .edit-photo-name { opacity: 0.4; }
+.edit-photo.edit-photo-hidden .edit-photo-name { text-decoration: line-through; }
+.edit-panel .edit-photo-eye { position: relative; }
+.edit-panel .edit-photo-eye.off { opacity: 0.55; }
+.edit-panel .edit-photo-eye.off::after {
+    content: "";
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    top: 50%;
+    border-top: 2px solid #c62828;
+    transform: rotate(-35deg);
+}
+
+/* Picking a landmark's cameras: nothing but cameras (and their groups) reacts
+   to the mouse; clicks elsewhere go to the map, which picks only cameras */
+.edit-picking-cameras .leaflet-interactive:not(.ps-icon):not(.ps-cluster),
+.edit-picking-cameras .leaflet-marker-icon:not(.ps-icon):not(.ps-cluster) { pointer-events: none !important; cursor: default !important; }
+
+/* Street View while placing a camera: the map's lower right corner (edit.js) */
+.edit-streetview {
+    position: absolute;
+    right: 74px;                      /* Clear of the zoom buttons and the year slider */
+    bottom: 22px;
+    z-index: 900;                     /* Over the map, under its controls */
+    width: 380px;
+    max-width: calc(100% - 90px);
+    background: #1b1b1b;
+    border-radius: 8px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+    font: 13px/1.3 "Segoe UI", Arial, sans-serif;
+}
+.edit-streetview[hidden] { display: none; }
+.edit-streetview.big { width: 680px; }
+.edit-sv-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px 4px 10px;
+    background: #2b2b2b;
+    color: #fff;
+}
+.edit-sv-bar button {
+    border: 0;
+    background: none;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+.edit-sv-bar button:hover, .edit-sv-maps:hover { background: rgba(255, 255, 255, 0.14); }
+.edit-sv-title { font-weight: 600 !important; margin-right: auto; padding-left: 0 !important; }
+.edit-sv-maps { color: #cfe3ff; text-decoration: none; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+.edit-sv-body { height: 250px; }
+.edit-streetview.big .edit-sv-body { height: 440px; max-height: calc(100vh - 220px); }
+.edit-streetview.folded { width: auto; }
+.edit-streetview.folded .edit-sv-body { display: none; }
+.edit-sv-body iframe { width: 100%; height: 100%; border: 0; display: block; }
+.edit-sv-note { margin: 0; padding: 14px; color: #ddd; }
+
+/* The photos panel: docked down the right while a feature with photos is
+   edited (edit.js syncPhotoDock); the map makes room (base.css, gallery-docked) */
+.edit-sorter.edit-photo-dock {
+    inset: 0 0 0 auto;
+    width: var(--gallery-dock, 440px);
+    z-index: 1500;                    /* Over the map's controls, under dialogs */
+    box-shadow: -2px 0 10px rgba(0, 0, 0, 0.35);
+}
+.edit-photo-dock .edit-sorter-bar { gap: 6px 8px; }
+.edit-photo-dock .edit-sorter-title {
+    flex: 1 1 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.edit-photo-dock .edit-sorter-hint { flex: 1 1 100%; font-size: 11px; opacity: 0.75; }
+.edit-photo-dock .edit-sorter-view {      /* A photo large: over the whole page */
+    position: fixed;
+    z-index: 3100;
+    background: rgba(18, 18, 18, 0.97);
+}
+.edit-dock-resize {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -4px;
+    width: 9px;
+    cursor: ew-resize;
+    z-index: 5;
+    touch-action: none;
+}
+.edit-sorter-tile.hidden-photo .edit-sorter-pic { opacity: 0.35; }
+.edit-sorter-eye.off { opacity: 0.45; text-decoration: line-through; }
+.edit-sorter-eye {
+    flex: 0 0 auto;
+    border: 0;
+    background: none;
+    color: #ccc;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 0 3px;
+}
+.edit-sorter-remove[hidden] { display: none; }
+.edit-photo-dock .edit-sorter-add { flex: 1 1 auto; min-width: 0; }
+.edit-photo-dock .edit-sorter-add select { min-width: 0; max-width: 100%; flex: 1 1 auto; }
+/* Over the whole page instead (its dock/float button; edit.js placePhotoDock) */
+.edit-photo-float .edit-dock-resize { display: none; }
+.edit-photo-dock .edit-sorter-bar,
+.edit-photo-float .edit-sorter-bar { position: relative; padding-right: 54px; }
+.edit-sorter-bar .edit-dock-toggle {   /* Always in the panel's top right corner */
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 6px;
+}
+.edit-dock-toggle svg { width: 18px; height: 18px; display: block; }
+.edit-photo-dock .edit-sorter-title { flex: 1 1 100%; }
+
+/* ---------- Photo details (app/js/catalogedit.js) ---------- */
+
+.edit-catalog button { width: 100%; }
+
+.cat-window {
+    position: fixed;
+    inset: 0;
+    z-index: 3200;                    /* Over the photos panel and the gallery */
+    display: flex;
+    flex-direction: column;
+    background: #1b1b1b;
+    color: #eee;
+    font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.cat-window[hidden] { display: none; }
+.cat-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 10px 14px;
+    background: #262626;
+    border-bottom: 1px solid #3a3a3a;
+}
+.cat-heading { font-size: 16px; margin-right: 6px; }
+.cat-bar select, .cat-bar input { font: inherit; padding: 4px 6px; }
+.cat-search input { width: 220px; }
+.cat-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.cat-count { color: #bbb; flex: 1 1 auto; }
+.cat-window button {
+    padding: 5px 12px;
+    border: 1px solid #666;
+    border-radius: 5px;
+    background: #333;
+    color: #eee;
+    font: inherit;
+    cursor: pointer;
+}
+.cat-window button:hover:not(:disabled) { background: #444; }
+.cat-window button:disabled { opacity: .4; cursor: default; }
+.cat-close { font-size: 15px; }
+.cat-body { flex: 1 1 auto; min-height: 0; display: flex; }
+.cat-grid { flex: 1 1 auto; min-width: 0; overflow: auto; padding: 8px 14px 20px; }
+.cat-group-head.cat-group-head {
+    display: block;
+    width: 100%;
+    margin: 12px 0 6px;
+    padding: 4px 0;
+    border: 0;
+    border-bottom: 1px solid #3a3a3a;
+    border-radius: 0;
+    background: none;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+}
+.cat-group-head span { font-weight: 400; font-size: 12px; color: #aaa; margin-left: 6px; }
+.cat-group-head.cat-group-head:hover { background: none; color: #fff; text-decoration: underline; }
+.cat-group-head.cat-group-plain, .cat-group-head.cat-group-plain:hover { color: #eee; text-decoration: none; cursor: default; }
+.cat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.cat-tile.cat-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    background: #262626;
+    text-align: left;
+}
+.cat-tile.current { border-color: #5ea0ff; background: #2d3442; }
+.cat-tile img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; background: #333; }
+.cat-tile-title { font-size: 12px; line-height: 1.25; max-height: 2.5em; overflow: hidden; }
+.cat-tile-line { font-size: 11px; color: #aaa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cat-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background: #f0b429;
+    vertical-align: 1px;
+}
+.cat-form {
+    width: 420px;
+    flex: 0 0 auto;
+    overflow: auto;
+    padding: 14px 16px 24px;
+    border-left: 1px solid #3a3a3a;
+    background: #222;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.cat-form label { display: flex; flex-direction: column; gap: 3px; color: #ccc; }
+.cat-form input, .cat-form select, .cat-form textarea {
+    font: inherit;
+    font-size: 14px;
+    padding: 5px 7px;
+    border: 1px solid #555;
+    border-radius: 4px;
+    background: #fff;
+    color: #111;
+}
+.cat-form textarea { resize: vertical; }
+.cat-row { display: flex; gap: 10px; }
+.cat-grow { flex: 1 1 auto; min-width: 0; }
+.cat-page { width: 110px; }
+.cat-num { width: 64px; flex: none; }
+.cat-preview[data-full] { cursor: zoom-in; }
+.cat-preview img { display: block; width: 100%; max-height: 300px; object-fit: contain; background: #111; border-radius: 4px; }
+.cat-file { font-size: 11px; color: #999; word-break: break-all; }
+.cat-guessed { padding: 8px 10px; border-radius: 5px; background: #4a3c12; color: #f6e3a8; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cat-hint { color: #999; font-size: 11px; }
+.cat-hint.warn { color: #ff9b8a; }
+.cat-used { font-size: 12px; color: #bbb; }
+.cat-buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cat-none { color: #aaa; padding: 20px; }
+.cat-folders-head { margin: 0 0 4px; font-size: 15px; }
+.cat-folders-head small { font-weight: 400; color: #aaa; }
+.cat-folder { display: flex; gap: 10px; padding: 8px; border-radius: 6px; background: #2a2a2a; transition: background .3s; }
+.cat-folder.flash { background: #2d3f5c; }
+.cat-folder-cover { width: 90px; flex: 0 0 auto; }
+.cat-folder-cover img { width: 90px; height: 68px; object-fit: cover; border-radius: 3px; }
+.cat-folder-cover span { display: block; font-size: 11px; color: #999; }
+.cat-folder-fields { flex: 1 1 auto; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cat-folder-fields small { color: #999; font-size: 11px; }
+.cat-folder-grip { flex: 0 0 auto; align-self: stretch; width: 28px; padding: 0; border: none; border-radius: 4px; background: transparent; color: #888; font-size: 16px; letter-spacing: -3px; cursor: grab; touch-action: none; }
+.cat-folder-grip:hover, .cat-folder-grip:focus-visible { background: #3a3a3a; color: #ddd; }
+.cat-folder.dragging { background: #2d3f5c; box-shadow: 0 4px 14px rgba(0,0,0,.5); position: relative; z-index: 1; }
+.cat-folder.dragging .cat-folder-grip { cursor: grabbing; }
+.edit-sorter-info { border: 0; background: none; color: #ccc; cursor: pointer; font-size: 14px; padding: 0 3px; }
+
+/* The history writer stops short of a docked photos panel or gallery on the right */
+body.gallery-docked .edit-writer {
+    right: calc(10px + var(--gallery-dock, 0px));
+}
+
+/* The Then & Now window's years */
+.edit-tn-years { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.edit-tn-years label { display: flex; align-items: center; gap: 6px; }
+.edit-tn-years label[hidden] { display: none; }
+.edit-tn-years input { width: 80px; }
+
+/* Photo details: Online page (for a source with a copy online) */
+.cat-online[hidden] { display: none; }
+.cat-online-link { margin-left: 4px; white-space: nowrap; }
+.cat-online-link[hidden] { display: none; }
+
+/* Book pictures window (bookpictures.js): like Photo details */
+.bp-window .cat-tile img.bp-thumb { object-fit: contain; background: #e9e4d2; }
+.bp-mark { display: inline-block; margin-right: 4px; font-style: normal; font-weight: 700; }
+.bp-mark.done { color: #7ad17a; }
+.bp-mark.waiting { color: #ffcc66; }
+.bp-preview img { max-height: 420px; background: #e9e4d2; }
+.bp-caption { font-size: 14px; color: #eee; font-style: italic; }
+.bp-facts, .bp-incat { display: flex; flex-direction: column; gap: 4px; color: #ccc; font-size: 13px; }
+.bp-facts b, .bp-incat b { color: #fff; margin-right: 4px; }
+.bp-facts a { margin-left: 6px; color: #8fc1ff; }
+.bp-incat > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bp-path { font-family: monospace; font-size: 12px; }
+.bp-start { border: 1px solid #444; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.bp-start legend { color: #fff; padding: 0 4px; }

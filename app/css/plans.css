@@ -12,18 +12,19 @@
     z-index: 800;
     right: calc(23px + var(--gallery-dock, 0px));   /* Lined up under the gear button */
     top: calc(var(--top-right-bottom, 54px) + 25px);   /* Set by panel.js */
-    bottom: 205px;                 /* Above the zoom / locate / home buttons */
+    bottom: var(--bottom-right-clear, 245px);   /* Above the map buttons (set by panel.js) */
     width: 10px !important;
     height: auto !important;
 }
 
-body.plans-on .plan-years {
+body.plans-on .plan-years,
+body.landmarks-on .plan-years {   /* landmarks.js uses the same years */
     display: block;
 }
 
 @media (max-width: 768px), (hover: none) and (pointer: coarse) {
     .plan-years {
-        bottom: 90px;              /* Above the row of map buttons */
+        bottom: var(--bottom-right-clear, 90px);   /* Above the row of map buttons */
     }
 
     body.settings-open .plan-years {

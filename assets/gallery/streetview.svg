@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fb8de"/>
+      <stop offset="1" stop-color="#d9e7f3"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#sky)"/>
+  <path d="M0 175 L400 175 L400 300 L0 300 Z" fill="#7f9f6a"/>
+  <path d="M170 175 L230 175 L330 300 L70 300 Z" fill="#6b6b6b"/>
+  <path d="M198 182 L202 182 L204 205 L196 205 Z M195 220 L205 220 L208 255 L192 255 Z" fill="#f4f1e6"/>
+  <path d="M40 175 L40 132 L80 110 L120 132 L120 175 Z" fill="#c9b79a"/>
+  <path d="M34 134 L80 106 L126 134 Z" fill="#7a4b3a"/>
+  <path d="M290 175 L290 140 L330 122 L370 140 L370 175 Z" fill="#e6e1d6"/>
+  <path d="M284 142 L330 118 L376 142 Z" fill="#4f5d6b"/>
+  <g transform="translate(200 64)" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round">
+    <ellipse rx="40" ry="14"/>
+    <path d="M26 -21 L40 -2 L19 7" stroke-linejoin="round"/>
+  </g>
+  <text x="200" y="132" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="600" fill="#ffffff" stroke="#3d5a73" stroke-width="0.6">Street View</text>
+</svg>

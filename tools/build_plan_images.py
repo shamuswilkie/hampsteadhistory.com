@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan images: match the scans in assets/images/plans/ to the plan numbers in
+"""Plan images: match the Registry of Deeds scans in assets/images/plans/deeds/ to the plan numbers in
 the plans data, make the lighter copies the website shows, and write the
 index the map reads plus a report of what didn't match.
 
@@ -10,12 +10,12 @@ data: see .github/workflows/plan-images.yml.)
 Needs Python 3 and Pillow (pip install Pillow).
 
 Reads:
-  assets/images/plans/*.png (also .jpg, .jpeg, .webp, .tif, .tiff)  the original scans
+  assets/images/plans/deeds/*.png (also .jpg, .jpeg, .webp, .tif, .tiff)  the original scans
   app/data/HampsteadPlans.geojson                                  the plans data
 
 Writes:
-  assets/images/plans/screen/<name>.webp   copy the gallery shows (full size, much smaller file)
-  assets/images/plans/thumbs/<name>.webp   small copy for thumbnails
+  assets/images/plans/deeds/screen/<name>.webp   copy the gallery shows (full size, much smaller file)
+  assets/images/plans/deeds/thumbs/<name>.webp   small copy for thumbnails
   app/data/PlanImages.json                 which images belong to which plan number
   PLAN-IMAGES-REPORT.md                    images that match no plan, page-set problems,
                                            and plans in the data that have no images yet
@@ -43,7 +43,7 @@ from collections import defaultdict, OrderedDict
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PLANS_DIR = os.path.join(ROOT, "assets", "images", "plans")
+PLANS_DIR = os.path.join(ROOT, "assets", "images", "plans", "deeds")
 SCREEN_DIR = os.path.join(PLANS_DIR, "screen")
 THUMBS_DIR = os.path.join(PLANS_DIR, "thumbs")
 DATA_FILE = os.path.join(ROOT, "app", "data", "HampsteadPlans.geojson")
@@ -259,7 +259,7 @@ def main():
         "# Plan images report",
         "",
         "Made by `tools/build_plan_images.py` each time the plan images or the plans data change; "
-        "do not edit by hand. Fix a problem by renaming the image file in `assets/images/plans/` "
+        "do not edit by hand. Fix a problem by renaming the image file in `assets/images/plans/deeds/` "
         "or correcting the plan number in the plans data.",
         "",
         f"- **{len(originals)}** image files, making up **{len(groups)}** plans (multi-page plans count once)",

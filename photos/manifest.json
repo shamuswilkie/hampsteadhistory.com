@@ -1,0 +1,28 @@
+{
+    "name": "Hampstead History – Photo Map",
+    "short_name": "Photo Map",
+    "description": "Historic and Then & Now photos of Hampstead, NH",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#f6f4ef",
+    "theme_color": "#6a3d9a",
+    "icons": [
+        {
+            "src": "../assets/icons/photos-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "../assets/icons/photos-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "../assets/icons/photos-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

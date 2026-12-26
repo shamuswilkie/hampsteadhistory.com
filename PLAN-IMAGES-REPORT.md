@@ -1,10 +1,10 @@
 # Plan images report
 
-Made by `tools/build_plan_images.py` each time the plan images or the plans data change; do not edit by hand. Fix a problem by renaming the image file in `assets/images/plans/` or correcting the plan number in the plans data.
+Made by `tools/build_plan_images.py` each time the plan images or the plans data change; do not edit by hand. Fix a problem by renaming the image file in `assets/images/plans/deeds/` or correcting the plan number in the plans data.
 
-- **329** image files, making up **275** plans (multi-page plans count once)
+- **319** image files, making up **274** plans (multi-page plans count once)
 - **221** of those plans match a plan number in the data
-- **54** match no plan number in the data (first list below)
+- **53** match no plan number in the data (first list below)
 - **2** with page problems (second list)
 - **1271** of the **1492** plan numbers in the data have no image yet (third list, and `plans-without-images.csv` for a spreadsheet)
 
@@ -12,67 +12,66 @@ Made by `tools/build_plan_images.py` each time the plan images or the plans data
 
 | Image | What looks wrong | Closest plan numbers in the data | Image files |
 |---|---|---|---|
-| B-1038 | Series letter differs | 1038: Plan of Land,Site Plan,Addition Plan,As-Built Site Plan (Lewis Darling,Paul & Dorothy Auger,Martin Auger Management, LLC; 7/1967,12/1973,6/4/1984,10/8/1985,1/26/1989,5/8/1992,6/5/2000,1/13/2003) | B-1038.png |
-| B-1185 | Series letter differs | 1185: Survey plan (Lyman R. Sandborn; 7/1968) | B-1185.png |
-| B-1341 | Series letter differs | 1341: Survey plan (Clarence A. Nadeau, Et. Ux.; 10/1968) | B-1341.png |
-| B-1798 | Series letter differs | 1798: Survey plan (Grace E. Southwick; 5/1970) | B-1798.png |
-| B-2260 | Series letter differs | 2260: Plan of Land (Hurley Cross,Joseph Beaudoin; 11/1964,3/1971,12/1974) | B-2260.png |
-| C-615 | Series letter differs | 615: Plan of Land (Norma M. Campbell,Jean E. Sharp; 1/1965,5/3/1982) | C-615.png |
-| C-847 | Series letter differs | 847: Plan of Land (John H. Wagner, Heirs; 7/1965) | C-847.png |
-| C-1574 | Series letter differs | 1574: Survey plan (Earl & Lesley White; 8/1969) | C-1574.png |
-| C-1809 | Series letter differs | 1809: Survey plan (Howard S. Richter; 10/1969) | C-1809.png |
-| C-1903 | Series letter differs | 1903: Survey plan (Roger & Helen Blake; 7/1970) | C-1903.png |
-| C-11817 | Series letter differs | D-11817: Plan of Land (Charles & Laura Ashford; 7/26/1983,10/3/1983,11/30/1983) | C-11817.png |
-| D-916 | Series letter differs | 916: Butman Hill (Howarld Builders Inc.; 5/1967) | D-916.png |
-| D-2072 | Series letter differs | 2072: Survey plan (Pauline A. Brown; 7/2/1970) | D-2072.png |
-| D-2164 | Series letter differs | 2164: Plan of Land (Myron M. Smith; 12/1968) | D-2164.png |
-| D-9756 | Series letter differs | C-9756: Survey plan (Lorenzo&Bette Haggett; 9/15/1980) | D-9756.png |
-| D-8208 | One character off (a typo, or just a neighbouring number) | D-8248: Pinewood Estates Section II (Francis T. & Dorothy Morin; 12/28/1977) | D-8208.png |
-| D-11875 | One character off (a typo, or just a neighbouring number) | D-16875: Plan of Land (David L & Virginia L Morris; 5/20/1987) | D-11875.png |
-| D-15425 | One character off (a typo, or just a neighbouring number) | D-35425: Map 7 Lot 55 Boundary Plan (The Estate of Walworth Williams; 4/29/2008) | D-15425.png |
-| D-21684 | One character off (a typo, or just a neighbouring number) | D-21682: Tanglewood (C.A Nadeau&Sons, Inc.,Simon Acherman,Lewis Builders Dev., Inc.; 10/1987,7/18/1989,12/7/1990,6/18/1992,8/1992,9/1992,7/25/1994)<br>D-21685: Final Subdivision Plan (Newfields Realty Corp.; 3/24/1992) | D-21684.png |
-| D-21817 | One character off (a typo, or just a neighbouring number) | D-11817: Plan of Land (Charles & Laura Ashford; 7/26/1983,10/3/1983,11/30/1983)<br>D-21877: Subdivision and Consolidation (Donald & Sharon Brown & Wendell & Lorraine Nelson; 2/18/1992)<br>D-20817: Coach Run (Lamontagne Builders; 12/4/1990) | D-21817.png |
-| D-22566 | One character off (a typo, or just a neighbouring number) | D-22564: Map 6 Lot 32 Site Plan,Subdivision Plan (First Essex Savings Bank, Gary Barnes; 10/8/1993,7/22/1996,4/23/2007) | D-22566.png |
-| D-24635 | One character off (a typo, or just a neighbouring number) | D-34635: Condominium Conversion Site Plan (Paul George; 4/27/2006)<br>D-24639: Fred RosenBlum (Map 3 Lot 95 Consolidation Plan of Land; 4/11/1996) | D-24635.png |
-| (D-)41017 | One character off (a typo, or just a neighbouring number) | D-31017: Site Plan of Land,Amended Site Plan (Nick Dunkavich; 6/3/1985,1/5/1987,7/12/2003,10/31/2022) | (D-)41017.png |
-| (D-)42327 | One character off (a typo, or just a neighbouring number) | D-4232: Map of Property of,Shoppers Village,Proposed Pickleball Club (Ralph Watson,T&F Realty Trust,Mattenee,LLC; 1/7/1974,10/1974,11/1/2022) | (D-)42327.png |
-| D-373346 | One character off (a typo, or just a neighbouring number) | D-37346: Lot Line Change Plan (Paul Maida; 5/7/2012) | D-373346.png |
-| 0735 | One character off (a typo, or just a neighbouring number) | 0730: Plan of Lots (Earle Hardy; 8/1934) | 0735.png |
-| 01474 | One character off (a typo, or just a neighbouring number) | 01484: Survey plan (G.G. Benson; 5/16/1950)<br>01464: Composit Plan LaGasse - Pillsbury Lands & Pillsbury Subdivisions (Lagasse & Pillsbury; 7/21/1947,7/21/1947,7/21/1947) | 01474.png |
-| 02102 | One character off (a typo, or just a neighbouring number) | 02002: Survey plan (John & Levi Duston; 7/1952)<br>02103: Survey plan (M.N. Councilman; 12/1953)<br>02101: Maple Avenue Terrace (owner not given; 1/1954,3/1955) | 02102.png |
-| B-4918 | No similar plan number | – | B-4918.png |
-| B-4919 | No similar plan number | – | B-4919.png |
-| B-10368 | No similar plan number | – | B-10368.png |
-| C-2278 | No similar plan number | – | C-2278.png |
-| C-3091 | No similar plan number | – | C-3091.png |
-| C-4597 | No similar plan number | – | C-4597.png |
-| C-12641 | No similar plan number | – | C-12641.png |
-| C-23116 | No similar plan number | – | C-23116.png |
-| C-24311 | No similar plan number | – | C-24311.png |
-| D-9345 | No similar plan number | – | D-9345.png |
-| D-22830 | No similar plan number | – | D-22830.png |
-| D-38102 | No similar plan number | – | D-38102.png |
-| (D-)42644 | No similar plan number | – | (D-)42644.png |
-| (D-)44890 | No similar plan number | – | (D-)44890-pg1of3.png, (D-)44890-pg2of3.png, (D-)44890-pg3of3.png |
-| (D)-45684 | No similar plan number | – | (D)-45684.png |
-| S-28(4)S-3187 | No similar plan number | – | S-28(4)S-3187-pg01of10.png, S-28(4)S-3187-pg02of10.png, S-28(4)S-3187-pg03of10.png, S-28(4)S-3187-pg04of10.png, S-28(4)S-3187-pg05of10.png, S-28(4)S-3187-pg06of10.png, S-28(4)S-3187-pg07of10.png, S-28(4)S-3187-pg08of10.png, S-28(4)S-3187-pg09of10.png, S-28(4)S-3187-pg10of10.png |
-| 183 | No similar plan number | – | 183pg1-2of4.png, 183pg3-4of4.png |
-| 0287 | No similar plan number | – | 0287.png |
-| 0766 | No similar plan number | – | 0766.png |
-| 01757 | No similar plan number | – | 01757.png |
-| 01796 | No similar plan number | – | 01796.png |
-| 1173-88 | No similar plan number | – | 1173-88.png |
-| 1220-225 | No similar plan number | – | 1220-225.png |
-| 1352-365 | No similar plan number | – | 1352-365.png |
-| 1618-403 | No similar plan number | – | 1618-403.png |
-| 1633-061 | No similar plan number | – | 1633-061.png |
+| B-1038 | Series letter differs | 1038: Plan of Land,Site Plan,Addition Plan,As-Built Site Plan (Lewis Darling,Paul & Dorothy Auger,Martin Auger Management, LLC; 7/1967,12/1973,6/4/1984,10/8/1985,1/26/1989,5/8/1992,6/5/2000,1/13/2003) | B-1038.jpg |
+| B-1185 | Series letter differs | 1185: Survey plan (Lyman R. Sandborn; 7/1968) | B-1185.jpg |
+| B-1341 | Series letter differs | 1341: Survey plan (Clarence A. Nadeau, Et. Ux.; 10/1968) | B-1341.jpg |
+| B-1798 | Series letter differs | 1798: Survey plan (Grace E. Southwick; 5/1970) | B-1798.jpg |
+| B-2260 | Series letter differs | 2260: Plan of Land (Hurley Cross,Joseph Beaudoin; 11/1964,3/1971,12/1974) | B-2260.jpg |
+| C-615 | Series letter differs | 615: Plan of Land (Norma M. Campbell,Jean E. Sharp; 1/1965,5/3/1982) | C-615.jpg |
+| C-847 | Series letter differs | 847: Plan of Land (John H. Wagner, Heirs; 7/1965) | C-847.jpg |
+| C-1574 | Series letter differs | 1574: Survey plan (Earl & Lesley White; 8/1969) | C-1574.jpg |
+| C-1809 | Series letter differs | 1809: Survey plan (Howard S. Richter; 10/1969) | C-1809.jpg |
+| C-1903 | Series letter differs | 1903: Survey plan (Roger & Helen Blake; 7/1970) | C-1903.jpg |
+| C-11817 | Series letter differs | D-11817: Plan of Land (Charles & Laura Ashford; 7/26/1983,10/3/1983,11/30/1983) | C-11817.jpg |
+| D-916 | Series letter differs | 916: Butman Hill (Howarld Builders Inc.; 5/1967) | D-916.jpg |
+| D-2072 | Series letter differs | 2072: Survey plan (Pauline A. Brown; 7/2/1970) | D-2072.jpg |
+| D-2164 | Series letter differs | 2164: Plan of Land (Myron M. Smith; 12/1968) | D-2164.jpg |
+| D-9756 | Series letter differs | C-9756: Survey plan (Lorenzo&Bette Haggett; 9/15/1980) | D-9756.jpg |
+| D-8208 | One character off (a typo, or just a neighbouring number) | D-8248: Pinewood Estates Section II (Francis T. & Dorothy Morin; 12/28/1977) | D-8208.jpg |
+| D-11875 | One character off (a typo, or just a neighbouring number) | D-16875: Plan of Land (David L & Virginia L Morris; 5/20/1987) | D-11875.jpg |
+| D-15425 | One character off (a typo, or just a neighbouring number) | D-35425: Map 7 Lot 55 Boundary Plan (The Estate of Walworth Williams; 4/29/2008) | D-15425.jpg |
+| D-21684 | One character off (a typo, or just a neighbouring number) | D-21682: Tanglewood (C.A Nadeau&Sons, Inc.,Simon Acherman,Lewis Builders Dev., Inc.; 10/1987,7/18/1989,12/7/1990,6/18/1992,8/1992,9/1992,7/25/1994)<br>D-21685: Final Subdivision Plan (Newfields Realty Corp.; 3/24/1992) | D-21684.jpg |
+| D-21817 | One character off (a typo, or just a neighbouring number) | D-11817: Plan of Land (Charles & Laura Ashford; 7/26/1983,10/3/1983,11/30/1983)<br>D-21877: Subdivision and Consolidation (Donald & Sharon Brown & Wendell & Lorraine Nelson; 2/18/1992)<br>D-20817: Coach Run (Lamontagne Builders; 12/4/1990) | D-21817.jpg |
+| D-22566 | One character off (a typo, or just a neighbouring number) | D-22564: Map 6 Lot 32 Site Plan,Subdivision Plan (First Essex Savings Bank, Gary Barnes; 10/8/1993,7/22/1996,4/23/2007) | D-22566.jpg |
+| D-24635 | One character off (a typo, or just a neighbouring number) | D-34635: Condominium Conversion Site Plan (Paul George; 4/27/2006)<br>D-24639: Fred RosenBlum (Map 3 Lot 95 Consolidation Plan of Land; 4/11/1996) | D-24635.jpg |
+| (D-)41017 | One character off (a typo, or just a neighbouring number) | D-31017: Site Plan of Land,Amended Site Plan (Nick Dunkavich; 6/3/1985,1/5/1987,7/12/2003,10/31/2022) | (D-)41017.jpg |
+| (D-)42327 | One character off (a typo, or just a neighbouring number) | D-4232: Map of Property of,Shoppers Village,Proposed Pickleball Club (Ralph Watson,T&F Realty Trust,Mattenee,LLC; 1/7/1974,10/1974,11/1/2022) | (D-)42327.jpg |
+| D-373346 | One character off (a typo, or just a neighbouring number) | D-37346: Lot Line Change Plan (Paul Maida; 5/7/2012) | D-373346.jpg |
+| 0735 | One character off (a typo, or just a neighbouring number) | 0730: Plan of Lots (Earle Hardy; 8/1934) | 0735.jpg |
+| 01474 | One character off (a typo, or just a neighbouring number) | 01484: Survey plan (G.G. Benson; 5/16/1950)<br>01464: Composit Plan LaGasse - Pillsbury Lands & Pillsbury Subdivisions (Lagasse & Pillsbury; 7/21/1947,7/21/1947,7/21/1947) | 01474.jpg |
+| 02102 | One character off (a typo, or just a neighbouring number) | 02002: Survey plan (John & Levi Duston; 7/1952)<br>02103: Survey plan (M.N. Councilman; 12/1953)<br>02101: Maple Avenue Terrace (owner not given; 1/1954,3/1955) | 02102.jpg |
+| B-4918 | No similar plan number | – | B-4918.jpg |
+| B-4919 | No similar plan number | – | B-4919.jpg |
+| B-10368 | No similar plan number | – | B-10368.jpg |
+| C-2278 | No similar plan number | – | C-2278.jpg |
+| C-3091 | No similar plan number | – | C-3091.jpg |
+| C-4597 | No similar plan number | – | C-4597.jpg |
+| C-12641 | No similar plan number | – | C-12641.jpg |
+| C-23116 | No similar plan number | – | C-23116.jpg |
+| C-24311 | No similar plan number | – | C-24311.jpg |
+| D-9345 | No similar plan number | – | D-9345.jpg |
+| D-22830 | No similar plan number | – | D-22830.jpg |
+| D-38102 | No similar plan number | – | D-38102.jpg |
+| (D-)42644 | No similar plan number | – | (D-)42644.jpg |
+| (D-)44890 | No similar plan number | – | (D-)44890-pg1of3.jpg, (D-)44890-pg2of3.jpg, (D-)44890-pg3of3.jpg |
+| (D)-45684 | No similar plan number | – | (D)-45684.jpg |
+| 183 | No similar plan number | – | 183pg1-2of4.jpg, 183pg3-4of4.jpg |
+| 0287 | No similar plan number | – | 0287.jpg |
+| 0766 | No similar plan number | – | 0766.jpg |
+| 01757 | No similar plan number | – | 01757.jpg |
+| 01796 | No similar plan number | – | 01796.jpg |
+| 1173-88 | No similar plan number | – | 1173-88.jpg |
+| 1220-225 | No similar plan number | – | 1220-225.jpg |
+| 1352-365 | No similar plan number | – | 1352-365.jpg |
+| 1618-403 | No similar plan number | – | 1618-403.jpg |
+| 1633-061 | No similar plan number | – | 1633-061.jpg |
 
 ## Page problems
 
 | Plan | Problem |
 |---|---|
 | D-17583 | missing page 2 of 2 |
-| D-19204 | D-19204-pg10f4.png: "0f" typed for "of" (a zero instead of the letter o) |
+| D-19204 | D-19204-pg10f4.jpg: "0f" typed for "of" (a zero instead of the letter o) |
 
 ## Plans in the data with no image yet
 

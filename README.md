@@ -14,6 +14,8 @@ The site's main page is a landing page (history content and big buttons into the
 | `map/index.html` | `/map/` | The full map, every feature (preset `full`) |
 | `lidar/index.html` | `/lidar/` | Preset `lidar`: ArcGIS Navigation, LiDAR NW, Normal blend, walls off |
 | `plans/index.html` | `/plans/` | Preset `plans`: ArcGIS Imagery, survey plans on, LiDAR and walls off |
+| `photos/index.html` | `/photos/` | Preset `photos`: the photo locations (cameras), with the browser (Map view to start) |
+| `catalog/index.html` | `/catalog/` | Preset `catalog`: the same, opening in the photo browser without the map |
 | `edit/index.html` | `/edit/` | The editor for walls and plans (preset `edit`; not linked from the site). See "Editing the walls and plans" below |
 
 | File | What it holds |
@@ -35,6 +37,9 @@ The site's main page is a landing page (history content and big buttons into the
 | `app/js/nhwalls.js` | Editor only: the NH Stone Wall Mapper's walls (NH GRANIT, read live), anywhere in the state from zoom 12 in (loaded by area), as thin violet lines for comparing with ours; pointing at one shows all its fields |
 | `app/js/canvaslayer.js` | Draws many shapes on one canvas from compact outlines (parcels, NH walls); stretches with the map while zooming, redraws when it ends |
 | `tools/build_photo_copies.py` | Makes website copies of the photos in `assets/images/TownBoundaryMarkers/` and lists them in `app/data/Photos.json` (run by the GitHub Action) |
+| `app/js/photocatalog.js` | Photo details (`app/data/PhotoCatalog.json`): each photo's title, year, type, source, page, contributor, description and tags, and the photo folders' names, order, covers and descriptions. A photo not listed gets what its file name suggests. The gallery shows a photo's title and details under it |
+| `app/js/catalogedit.js` | The editor's "Photo details…" window (and the ⓘ on each tile in the photos panel): fills in the photo details; saved with the editor's Save |
+| `app/js/browse.js` | The browser down the left of `/photos/` and `/landmarks/`: photos grouped by folder, decade, type or source; landmarks by type, era or status. Views: Browse (no map), Browse + map, Map. Its search box drives the map's search. In the gallery, the arrows go on from one group to the next |
 | `app/js/edit.js` | The editor (only on `/edit/`): selecting, editing, snapping (to walls, plans, markers, and parcel corners when Parcels is on), drawing, the details form and its rules, "Check all", saving to your folder with backups. Uses Leaflet-Geoman (MIT) |
 | `app/js/offline.js` | Starts `sw.js` (which never lets a full or broken browser storage stop a file loading, and keeps only the newest copy of each site file). If the map's code still fails to load, `boot.js` switches `sw.js` off and reloads once |
 | `app/js/loading.js` | "Loading map…" / "Loading… 3/12" notice, in line with the lowest bottom-right buttons |
@@ -44,7 +49,8 @@ The site's main page is a landing page (history content and big buttons into the
 | `app/css/` | Styles, split the same way |
 | `app/data/` | GeoJSON data |
 | `assets/gallery/` | The site's image gallery (`gallery.js`, `gallery.css`): tiles, one image at a time with a thumbnail ribbon, docked beside the page or floating over it, full screen. Uses Viewer.js (MIT) for zoom and pan |
-| `assets/images/plans/` | Scanned survey plans (the originals), with `screen/` and `thumbs/` copies made by the script below |
+| `assets/images/plans/deeds/` | Scanned Registry of Deeds survey plans (the originals), with `screen/` and `thumbs/` copies made by the script below. Their pictures show only on `/map/` and in the editor |
+| `assets/images/plans/NHDOT/` | NHDOT road plan sheets, made from NHDOT's PDFs |
 | `tools/build_plan_images.py` | Matches plan images to plan numbers, makes the copies, writes `app/data/PlanImages.json` and the report |
 | `PLAN-IMAGES-REPORT.md`, `plans-without-images.csv` | Images that match no plan, page problems, and plans with no image yet (made by the script; don't edit) |
 | `.github/workflows/plan-images.yml` | Runs the script on GitHub whenever plan images or the plans data change |
@@ -80,7 +86,7 @@ Unsaved changes are kept in the browser, so closing the page loses nothing; **Di
 
 ## Adding plan images
 
-1. Put the scan in `assets/images/plans/`, named by its plan number as it appears in the plans data (`D-12345.png`). Case, spaces, dashes and brackets don't matter. A multi-page plan gets one file per page: `D-12345-pg1of3.png`, `D-12345-pg2of3.png`, …
+1. Put the scan in `assets/images/plans/deeds/`, named by its plan number as it appears in the plans data (`D-12345.png`). Case, spaces, dashes and brackets don't matter. A multi-page plan gets one file per page: `D-12345-pg1of3.png`, `D-12345-pg2of3.png`, …
 2. Push it to GitHub. The "Plan images" action makes the screen copy and thumbnail, updates the index and the report, and commits them (a minute or two). The plan's number then becomes a link in its card on the map.
 3. Check `PLAN-IMAGES-REPORT.md` for any image that didn't match a plan.
 

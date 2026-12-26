@@ -89,3 +89,60 @@ body:has(.leaflet-control-layers-expanded) .marker-card { visibility: hidden; }
     text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 5px #000;
 }
 .marker-step button[style]:hover { filter: brightness(0.93); }
+
+/* A photo with a Then & Now pair, shown small (photopairs.js pairFadeHtml:
+   tooltips, cards, photos in a history): its Now, with its Then fading in
+   and out over it on the gallery's timing (1.6 s holds, 4 s fades) */
+.pair-fade {
+    position: relative;
+    display: inline-block;
+    vertical-align: top;
+    max-width: 100%;
+}
+.pair-fade:has(> .marker-tip-photo) { margin-top: 6px; }
+.pair-fade > .marker-tip-photo { margin-top: 0; }
+.pair-fade > img { display: block; }
+.pair-fade > img.pair-fade-then {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    object-fit: cover;
+    border-radius: 3px;
+    animation: pair-fade 11.2s linear infinite;
+}
+@keyframes pair-fade {
+    0%, 14.29% { opacity: 1; }
+    50%, 64.29% { opacity: 0; }
+    100% { opacity: 1; }
+}
+/* With a Then2 (pair-fade-3): Then, Then2, Now and round again (16.8 s) */
+.pair-fade > img.pair-fade-then2 {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    object-fit: cover;
+    border-radius: 3px;
+    animation: pair-fade-3b 16.8s linear infinite;
+}
+.pair-fade-3 > img.pair-fade-then { animation-name: pair-fade-3a; animation-duration: 16.8s; }
+@keyframes pair-fade-3a {
+    0%, 9.52% { opacity: 1; }
+    33.33%, 76.19% { opacity: 0; }
+    100% { opacity: 1; }
+}
+@keyframes pair-fade-3b {
+    0%, 42.86% { opacity: 1; }
+    66.67%, 99.9% { opacity: 0; }
+    100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .pair-fade > img.pair-fade-then, .pair-fade > img.pair-fade-then2 { animation: none; }
+}

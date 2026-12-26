@@ -1,0 +1,28 @@
+{
+    "name": "Hampstead History – Plans Map",
+    "short_name": "Plans Map",
+    "description": "Hampstead, NH survey plans since 1911",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#f6f4ef",
+    "theme_color": "#2e6b4f",
+    "icons": [
+        {
+            "src": "../assets/icons/plans-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "../assets/icons/plans-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "../assets/icons/plans-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

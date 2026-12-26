@@ -7,8 +7,23 @@
 //                 caption: "D-11220", width: 1800, height: 1200 }, ...],
 //       (also, per item: originalTitle, the "open the original" link's tooltip
 //        (e.g. "Open the NHDOT PDF at this page"); onMap, a function: a "Show
-//        on the map" button calls it for the picture showing)
+//        on the map" button calls it for the picture showing; compare:
+//        { then, now, width, height, thenThumb, nowThumb }, a Then & Now pair
+//        for this picture: in the single view it starts fading from one to
+//        the other (compare.js), with buttons for the other ways and ✕ for
+//        the photo itself; its thumbnails fade between the pair's too, and
+//        get a badge; embed: { url, title }, a page to show in place of the
+//        picture (Google Street View: an <iframe>, single view only; the
+//        picture in src is its stand-in, and its tile); badge, a word on its
+//        thumbnail, e.g. "Street View"; thumbFallback, a picture for the
+//        thumbnail if its own fails to load)
+//       (also, per item: info: { title, line, parts }, its title and a line of
+//        details, shown under the picture in the single view; onMapTitle,
+//        the map button's tooltip)
+//       next: { label: "Next folder", name: "East Road", go: fn },   // optional: past the
+//       prev: { ... },        // last (first) picture, the arrows go on to another set (go opens it)
 //       start: 0,             // which image to show first
+//       key: "landmark:12",   // optional: what's showing (galleryKey(), below)
 //       layout: "single"      // "single": one big image with arrows, zoom buttons and a thumbnail ribbon
 //                             // "tiles":  all the images as thumbnails (size set by a slider)
 //                             // "same":   if the gallery is already open, keep its layout (else "single")
@@ -30,6 +45,9 @@
 //   - Full screen (the browser's own), from its top bar.
 //   - The thumbnail ribbon under the big image scrolls, and its top edge drags
 //     to make it taller or shorter; the tile size has a slider. Both are remembered.
+// galleryKey() is the key of what's showing (null when closed, or for a gallery
+// opened without one); a window "gallerychange" event says when it changes.
+//
 // While docked, it sets --gallery-dock on the page (its width) and adds the
 // class "gallery-docked" to <body>, so a page can make room for it; it also
 // sends a window "resize" event whenever it changes size, so maps redraw.
@@ -37,6 +55,8 @@
 // The big image (zoom, pan, rotate) is Viewer.js (MIT licence,
 // https://github.com/fengyuanchen/viewerjs), loaded the first time a gallery
 // opens. Its own toolbar and thumbnail strip are replaced by the gallery's.
+
+import { mountCompare, swipeGoes, COMPARE_MODES, COMPARE_ICONS, COMPARE_TITLES } from "./compare.js";
 
 const VIEWER_VERSION = "1.15.2";
 const VIEWER_BASE = `https://cdn.jsdelivr.net/npm/viewerjs@${VIEWER_VERSION}/dist/`;
@@ -96,12 +116,42 @@ function loadViewer() {
             document.head.appendChild(css);
             const script = document.createElement("script");
             script.src = VIEWER_BASE + "viewer.min.js";
-            script.onload = function () { resolve(window.Viewer); };
+            script.onload = function () { patchViewer(window.Viewer); resolve(window.Viewer); };
             script.onerror = function () { viewerLoading = null; reject(new Error("Viewer.js didn't load")); };
             document.head.appendChild(script);
         });
     }
     return viewerLoading;
+}
+
+// A finger swiping a picture that fits the stage: Viewer.js moves the picture
+// with the finger, but only changes picture when it's let go past half the
+// stage's width (a long way on a phone held sideways), and then the new one
+// just appears. Instead, a swipe goes on as the gallery's own swipes do
+// (compare.js swipeGoes: a fifth of the width, or a flick), and the gallery
+// slides the pictures across (slideTo). Its handlers are bound when a viewer
+// is made, so this changes them for every viewer.
+function patchViewer(V) {
+    if (!V || V.prototype.galleryPatched) return;
+    V.prototype.galleryPatched = true;
+    const down = V.prototype.pointerdown, up = V.prototype.pointerup;
+    V.prototype.pointerdown = function (event) {
+        this.swipeStart = performance.now();
+        return down.call(this, event);
+    };
+    V.prototype.pointerup = function (event) {
+        const onSwipe = this.options.onSwipe;
+        if (onSwipe && this.action === "switch" && this.switching) {
+            const dx = this.imageData.x - this.switching.x;
+            if (swipeGoes(dx, performance.now() - (this.swipeStart || 0), this.viewerData.width)) {
+                this.switching = false;   // Viewer.js leaves the picture where the finger left it...
+                up.call(this, event);
+                onSwipe(dx < 0 ? 1 : -1);   // ...and it slides on from there
+                return;
+            }
+        }
+        return up.call(this, event);
+    };
 }
 
 // ---------- The panel ----------
@@ -118,8 +168,125 @@ function esc(s) {
 
 // Thumbnail <img>, with its true shape known before it loads
 function thumbHtml(item) {
+    const c = item.compare;
+    if (c && c.thenThumb && c.nowThumb) {
+        // The pair's own thumbnails, Then fading into Now and back (gallery.css)
+        const size = c.width && c.height ? ` width="${c.width}" height="${c.height}"` : "";
+        return `<span class="gallery-tn-thumb${c.then2Thumb ? " gallery-tn-thumb-3" : ""}">` +
+            `<img src="${esc(c.nowThumb)}"${size} alt="${esc(item.alt || item.caption || "")}" loading="lazy" draggable="false">` +
+            (c.then2Thumb ? `<img class="gallery-tn-then2" src="${esc(c.then2Thumb)}" alt="" loading="lazy" draggable="false">` : "") +
+            `<img class="gallery-tn-then" src="${esc(c.thenThumb)}" alt="" loading="lazy" draggable="false"></span>` +
+            `<span class="gallery-tn-badge" title="Has a Then &amp; Now pair">Then &amp; Now</span>`;
+    }
     const size = item.width && item.height ? ` width="${item.width}" height="${item.height}"` : "";
-    return `<img src="${esc(item.thumb || item.src)}"${size} alt="${esc(item.alt || item.caption || "")}" loading="lazy" draggable="false">`;
+    return `<img src="${esc(item.thumb || item.src)}"${size}${fallbackAttr(item)} alt="${esc(item.alt || item.caption || "")}" loading="lazy" draggable="false">` +
+        (c ? `<span class="gallery-tn-badge" title="Has a Then &amp; Now pair">Then &amp; Now</span>` :
+         item.badge ? `<span class="gallery-tn-badge">${esc(item.badge)}</span>` : "");
+}
+
+// A thumbnail that fails to load shows item.thumbFallback instead
+function fallbackAttr(item) {
+    if (!item.thumbFallback) return "";
+    return ` onerror="this.onerror=null;this.src='${esc(item.thumbFallback).replace(/'/g, "%27")}'"`;
+}
+
+// ---------- A page in place of the picture (item.embed: Street View) ----------
+
+let embedding = null;   // The url showing, while it shows
+
+function autoEmbed() {
+    const item = state && state.items[state.index];
+    if (!item || !item.embed || state.layout !== "single") { stopEmbed(); return; }
+    const box = el.querySelector(".gallery-embed");
+    if (embedding !== item.embed.url) {
+        box.innerHTML = `<iframe src="${esc(item.embed.url)}" title="${esc(item.embed.title || "")}" loading="lazy" allowfullscreen ` +
+            `referrerpolicy="no-referrer-when-downgrade"></iframe>`;
+        embedding = item.embed.url;
+    }
+    box.hidden = false;
+    el.classList.add("gallery-embedding");
+    placeOriginal();
+}
+
+function stopEmbed() {
+    if (!el) return;
+    const box = el.querySelector(".gallery-embed");
+    if (embedding) { box.innerHTML = ""; embedding = null; }
+    box.hidden = true;
+    el.classList.remove("gallery-embedding");
+}
+
+// ---------- Then & Now (compare.js) ----------
+
+let compare = null;   // The Then & Now view over the single view's picture, while it shows
+let compareOff = -1;  // The picture whose Then & Now was closed (✕, Esc): it stays the photo until another is chosen
+
+// A picture with a pair starts on the way last chosen (remembered in this
+// browser), else its fade, in the single view
+function autoCompare() {
+    const item = state && state.items[state.index];
+    if (!item || !item.compare || compare || state.layout !== "single" || state.index === compareOff) return;
+    const last = loadPrefs().compareMode;
+    startCompare(COMPARE_MODES.includes(last) ? last : "fade", true);
+}
+
+function startCompare(mode, quietly) {
+    const item = state && state.items[state.index];
+    if (!item || !item.compare) return;
+    const box = el.querySelector(".gallery-compare");
+    if (compare) compare.setMode(mode);
+    else {
+        box.hidden = false;
+        compare = mountCompare(box, Object.assign({ mode: mode, onSwipe: dir => slideTo(dir) }, item.compare));
+        el.classList.add("gallery-comparing");
+        clearTopLabels();
+    }
+    markCompareButtons();
+    if (!quietly) box.querySelector(".tn-frame").focus({ preventScroll: true });
+}
+
+// A label at the picture's top left goes below the Then & Now buttons when
+// the picture reaches up under them (compare.js --tn-top-clear)
+let clearWatch = null;
+function clearTopLabels() {
+    const box = el.querySelector(".gallery-compare");
+    const frame = box.querySelector(".tn-frame");
+    if (!frame) return;
+    const fit = function () {
+        const buttons = el.querySelector(".gallery-tn-buttons");
+        const b = buttons && !buttons.hidden ? buttons.getBoundingClientRect() : null;
+        const f = frame.getBoundingClientRect();
+        const clear = b && b.width && b.left < f.left + 200 ? Math.max(0, Math.round(b.bottom + 4 - f.top - 10)) : 0;
+        box.style.setProperty("--tn-top-clear", clear + "px");
+        placeOriginal();   // Over the picture's top right
+    };
+    if (clearWatch) clearWatch.disconnect();
+    clearWatch = new ResizeObserver(fit);
+    clearWatch.observe(frame);
+    fit();
+}
+
+function stopCompare() {
+    if (!compare) return;
+    if (clearWatch) { clearWatch.disconnect(); clearWatch = null; }
+    compare.destroy();
+    compare = null;
+    el.querySelector(".gallery-compare").hidden = true;
+    el.classList.remove("gallery-comparing");
+    markCompareButtons();
+    if (el && state) placeOriginal();
+}
+
+// The buttons show over a picture that has a pair (the single view)
+function markCompareButtons() {
+    const item = state && state.items[state.index];
+    const bar = el.querySelector(".gallery-tn-buttons");
+    bar.hidden = !(state && state.layout === "single" && item && item.compare);
+    bar.querySelectorAll("[data-act^='tn-']").forEach(function (b) {
+        const m = b.dataset.act.slice(3);
+        if (m === "off") b.hidden = !compare;
+        else b.classList.toggle("on", Boolean(compare && compare.mode === m));
+    });
 }
 
 function build() {
@@ -158,6 +325,14 @@ function build() {
                        aria-label="Show it on the map">${icon("onMap")}</button>
                     <a class="gallery-original-link gallery-original" data-act="original" target="_blank" rel="noopener" title="Open the original in a new tab"
                        aria-label="Open the original in a new tab">${icon("original")}</a>
+                    <div class="gallery-compare" hidden></div>
+                    <div class="gallery-embed" hidden></div>
+                    <button type="button" class="gallery-tn-fs" data-act="fullscreen"></button>
+                    <div class="gallery-tn-buttons" hidden>
+                        <span class="gallery-tn-label">Then &amp; Now</span>
+                        ${COMPARE_MODES.map(m => `<button type="button" data-act="tn-${m}" title="${COMPARE_TITLES[m]}" aria-label="${COMPARE_TITLES[m]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${COMPARE_ICONS[m]}"/></svg></button>`).join("")}
+                        <button type="button" data-act="tn-off" class="gallery-tn-off" title="Back to the photo" aria-label="Back to the photo">${icon("close")}</button>
+                    </div>
                     <div class="gallery-tools">
                         ${iconButton("zoomOut", "zoomOut", "Zoom out")}
                         ${iconButton("zoomIn", "zoomIn", "Zoom in")}
@@ -166,6 +341,10 @@ function build() {
                         ${iconButton("rotateLeft", "rotateLeft", "Rotate left")}
                         ${iconButton("rotateRight", "rotateRight", "Rotate right")}
                     </div>
+                </div>
+                <div class="gallery-info" hidden>
+                    <div class="gallery-info-title"></div>
+                    <div class="gallery-info-line"></div>
                 </div>
                 <div class="gallery-ribbon">
                     <div class="gallery-ribbon-resize" title="Drag to resize the thumbnails"></div>
@@ -185,8 +364,18 @@ function build() {
             if (item && item.onMap) item.onMap();
             return;
         }
+        if (act && act.startsWith("tn-")) {
+            if (act === "tn-off") { compareOff = state.index; stopCompare(); }
+            else {
+                savePrefs({ compareMode: act.slice(3) });   // The way the next ones start too
+                startCompare(act.slice(3));
+            }
+            return;
+        }
         if (act === "prev") step(-1);
         if (act === "next") step(1);
+        if (act === "next-set" && state.next) state.next.go();
+        if (act === "prev-set" && state.prev) state.prev.go();
         if (act === "layout") setLayout(state.layout === "tiles" ? "single" : "tiles");
         if (act === "dock") setDocked(!isDocked());
         if (act === "fullscreen") toggleFullscreen();
@@ -200,9 +389,9 @@ function build() {
         }
         const thumb = e.target.closest("[data-index]");
         if (thumb) {
-            state.index = Number(thumb.dataset.index);
-            if (state.layout === "tiles") setLayout("single");
-            else show(state.index);
+            const index = Number(thumb.dataset.index);
+            if (state.layout === "tiles") { state.index = index; setLayout("single"); }
+            else show(index);   // Leaves Then & Now, as the arrows do
         }
     });
 
@@ -217,7 +406,7 @@ function build() {
     // The single view's "open the original" link: shown with the pointer on the image
     const area = el.querySelector(".gallery-stage-area");
     area.addEventListener("mousemove", function (e) {
-        const img = el.querySelector(".gallery-stage .viewer-canvas img");
+        const img = shownPicture();
         const r = img && img.getBoundingClientRect();
         const on = Boolean(r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) ||
             Boolean(e.target.closest(".gallery-original, .gallery-onmap-link"));
@@ -246,6 +435,7 @@ function build() {
 
     document.addEventListener("keydown", function (e) {
         if (!isOpen() || e.target.closest("input, textarea, select")) return;
+        if (e.key === "Escape" && compare) { compareOff = state.index; stopCompare(); return; }   // Back to the photo first
         if (e.key === "Escape" && !document.fullscreenElement) closeGallery();
         if (state.layout === "single" && e.key === "ArrowLeft") step(-1);
         if (state.layout === "single" && e.key === "ArrowRight") step(1);
@@ -347,6 +537,7 @@ function applyPlacement() {
 function setDocked(dock) {
     savePrefs({ docked: dock });
     applyPlacement();
+    changed();   // Whether it sits beside the page (the landmark card's buttons)
 }
 
 function toggleFullscreen() {
@@ -370,11 +561,16 @@ function updateButtons() {
     dockBtn.title = isDocked() ? "Float over the page" : "Dock beside the page";
     dockBtn.setAttribute("aria-label", dockBtn.title);
 
-    const fsBtn = el.querySelector('[data-act="fullscreen"]');
-    fsBtn.innerHTML = icon(document.fullscreenElement ? "exitFullscreen" : "fullscreen");
-    fsBtn.title = document.fullscreenElement ? "Leave full screen" : "Full screen";
-    fsBtn.setAttribute("aria-label", fsBtn.title);
-    fsBtn.hidden = !document.fullscreenEnabled;
+    // No ✕ in full screen (it's easily taken for leaving full screen)
+    el.querySelector('.gallery-buttons [data-act="close"]').hidden = Boolean(document.fullscreenElement);
+
+    // The top bar's, and the one over Then & Now (top right, phones held sideways)
+    el.querySelectorAll('[data-act="fullscreen"]').forEach(function (fsBtn) {
+        fsBtn.innerHTML = icon(document.fullscreenElement ? "exitFullscreen" : "fullscreen");
+        fsBtn.title = document.fullscreenElement ? "Leave full screen" : "Full screen";
+        fsBtn.setAttribute("aria-label", fsBtn.title);
+        fsBtn.hidden = !document.fullscreenEnabled;   // iPhones can't, for a page
+    });
 }
 
 // Maps and the big image redraw for the new size
@@ -391,13 +587,36 @@ function showCaption() {
     const count = state.items.length > 1 && !(item.caption || "").endsWith(position) ? ` · ${position}` : "";
     el.querySelector(".gallery-caption").textContent = state.layout === "tiles"
         ? `${state.items.length} images`
-        : (item.caption || "") + count;
+        : item.info ? (state.items.length > 1 ? position : "") : (item.caption || "") + count;
+    // Its title and details under the picture (item.info: { title, line })
+    const info = el.querySelector(".gallery-info");
+    info.hidden = !(item.info && state.layout === "single");
+    if (item.info) {
+        info.querySelector(".gallery-info-title").textContent = item.info.title || "";
+        // The line: parts (text, and { text, href, title } for a link) if given
+        const line = info.querySelector(".gallery-info-line");
+        line.textContent = item.info.parts ? "" : item.info.line || "";
+        (item.info.parts || []).forEach(function (part) {
+            if (!part.href) { line.append(part.text || part); return; }
+            const a = document.createElement("a");
+            a.href = part.href; a.target = "_blank"; a.rel = "noopener";
+            a.textContent = part.text;
+            if (part.title) a.title = part.title;
+            line.append(a);
+        });
+    }
     const original = el.querySelector('[data-act="original"]');
     original.href = item.original || item.src;
     original.title = item.originalTitle || "Open the original in a new tab";
-    el.querySelector(".gallery-prev").hidden = state.items.length < 2;
-    el.querySelector(".gallery-next").hidden = state.items.length < 2;
+    // Past either end: the set before or after it (options.prev, options.next), where there is one
+    const prevSet = beyond(-1), nextSet = beyond(1);
+    el.querySelector(".gallery-prev").hidden = state.items.length < 2 && !state.prev;
+    el.querySelector(".gallery-next").hidden = state.items.length < 2 && !state.next;
+    el.querySelector(".gallery-prev").title = prevSet ? `${prevSet.label}: ${prevSet.name} (←)` : "Previous (←)";
+    el.querySelector(".gallery-next").title = nextSet ? `${nextSet.label}: ${nextSet.name} (→)` : "Next (→)";
+    window.dispatchEvent(new CustomEvent("galleryitem", { detail: { key: state.key, index: state.index } }));
     placeOriginal();   // Its map button comes and goes with the item
+    markCompareButtons();
 }
 
 // "Open the original" over a picture's top-right corner, shown when the pointer
@@ -417,17 +636,25 @@ function onMapButton(item, i, className) {
 // Single view: the link sits at the big image's top-right corner (kept inside
 // the window), shown while the pointer is over the image or the link
 let pointerOnImage = false;
+// The picture showing: the photo, or Then & Now's (the original is the photo's)
+function shownPicture() {
+    return compare ? el.querySelector(".gallery-compare .tn-frame") : el.querySelector(".gallery-stage .viewer-canvas img");
+}
 function placeOriginal() {
     const link = el.querySelector(".gallery-original");
-    const img = el.querySelector(".gallery-stage .viewer-canvas img");
+    const img = shownPicture();
     const area = el.querySelector(".gallery-stage-area");
     const touch = !window.matchMedia("(hover: hover)").matches;
-    const show = state && state.layout === "single" && img && !el.querySelector(".gallery-stage").classList.contains("gallery-settling") &&
-        (pointerOnImage || touch);
+    const show = state && state.layout === "single" && img && (compare || !el.querySelector(".gallery-stage").classList.contains("gallery-settling")) &&
+        (pointerOnImage || touch) && !embedding;
     const mapLink = el.querySelector(".gallery-onmap-link");
     const item = state && state.items[state.index];
     link.classList.toggle("visible", Boolean(show));
     mapLink.classList.toggle("visible", Boolean(show && item && item.onMap));
+    if (item && item.onMap) {
+        mapLink.title = item.onMapTitle || "Show it on the map, lined up with its outline";
+        mapLink.setAttribute("aria-label", mapLink.title);
+    }
     if (!show) return;
     const r = img.getBoundingClientRect(), a = area.getBoundingClientRect();
     const size = link.offsetWidth || 40, GAP = 6;
@@ -455,9 +682,12 @@ function renderTiles() {
 
 function renderRibbon() {
     const ribbon = el.querySelector(".gallery-ribbon");
-    ribbon.hidden = state.items.length < 2;
-    el.querySelector(".gallery-ribbon-strip").innerHTML = state.items.map((item, i) => `
-        <button type="button" class="gallery-thumb" data-index="${i}" title="${esc(item.caption || "")}">${thumbHtml(item)}</button>`).join("");
+    ribbon.hidden = state.items.length < 2 && !state.next && !state.prev;
+    const set = (s, act) => s ? `<button type="button" class="gallery-set" data-act="${act}" title="${esc(s.label + ": " + s.name)}">` +
+        `<span class="gallery-set-label">${esc(s.label)}</span>${act === "prev-set" ? "‹ " : ""}${esc(s.name)}${act === "next-set" ? " ›" : ""}</button>` : "";
+    el.querySelector(".gallery-ribbon-strip").innerHTML = set(state.prev, "prev-set") + state.items.map((item, i) => `
+        <button type="button" class="gallery-thumb" data-index="${i}" title="${esc(item.caption || "")}">${thumbHtml(item)}</button>`).join("") +
+        set(state.next, "next-set");
     markRibbon();
 }
 
@@ -480,7 +710,7 @@ async function renderSingle() {
     if (viewer) { viewer.destroy(); viewer = null; }
     renderRibbon();
     stage.innerHTML = `<ul class="gallery-list">${state.items.map(item =>
-        `<li><img src="${esc(item.thumb || item.src)}" data-src="${esc(item.src)}" alt="${esc(item.alt || item.caption || "")}"></li>`).join("")}</ul>`;
+        `<li><img src="${esc(item.thumb || item.src)}" data-src="${esc(item.src)}"${fallbackAttr(item)} alt="${esc(item.alt || item.caption || "")}"></li>`).join("")}</ul>`;
     const list = stage.querySelector(".gallery-list");
 
     let Viewer;
@@ -506,33 +736,167 @@ async function renderSingle() {
         transition: false,
         loop: true,
         rotateOnTouch: false,          // Pinching zooms without turning the image
+        onSwipe: dir => slideTo(dir),  // A finger swiped it (patchViewer)
         zoomRatio: 0.2,
         moved: () => placeOriginal(),
         zoomed: () => placeOriginal(),
         rotated: () => placeOriginal(),
         viewed: function (e) {
             stage.classList.remove("gallery-settling");
+            if (slideReady) slideReady();
             requestAnimationFrame(placeOriginal);
             state.index = e.detail.index;
             showCaption();
             markRibbon();
+            preloadAround();
         }
     });
 }
 
 function show(index) {
+    if (index !== state.index) { stopCompare(); compareOff = -1; }
     state.index = index;
     if (viewer) viewer.view(index);
     showCaption();
     markRibbon();
+    autoCompare();
+    autoEmbed();
+    preloadAround();
+}
+
+// The pictures either side, fetched ahead, so a swipe slides them in at once
+const preloaded = new Set();
+function preloadAround() {
+    if (!state || state.layout !== "single" || state.items.length < 2) return;
+    [1, -1].forEach(function (d) {
+        const item = state.items[(state.index + d + state.items.length) % state.items.length];
+        [item.src].concat(item.compare ? (item.compare.frames || [item.compare.then, item.compare.now]).map(f => f.src || f) : []).forEach(function (url) {
+            if (!url || preloaded.has(url)) return;
+            preloaded.add(url);
+            new Image().src = url;
+        });
+    });
+}
+
+// The set to go to past the first or last picture (options.prev / options.next), or null
+function beyond(dir) {
+    if (!state || state.layout !== "single") return null;
+    if (dir > 0 && state.next && state.index === state.items.length - 1) return state.next;
+    if (dir < 0 && state.prev && state.index === 0) return state.prev;
+    return null;
 }
 
 function step(delta) {
+    const set = beyond(delta);
+    if (set) { set.go(); return; }
     if (!state || state.items.length < 2) return;
-    show((state.index + delta + state.items.length) % state.items.length);
+    if (state.layout === "single") slideTo(delta);
+    else show((state.index + delta + state.items.length) % state.items.length);
+}
+
+// ---------- Sliding to the next picture ----------
+// The picture showing (the photo, or its Then & Now) carries on out the way
+// it was swiped (or the arrow pointed), from wherever the finger left it, and
+// the next one comes in behind it from the other side, as if they were side by
+// side. A copy of the outgoing one slides out over the stage while the stage
+// itself (or the Then & Now over it) brings the new one in; that waits until
+// the new picture is ready (a moment at most), so it slides in whole.
+
+const SLIDE_MS = 280;
+let slideReady = null;   // Starts the slide once the new photo is ready (the viewer's "viewed")
+let sliding = null;      // { ghost, incoming, timer } while a slide runs
+
+function endSlide() {
+    if (!sliding) return;
+    clearTimeout(sliding.timer);
+    if (sliding.ghost) sliding.ghost.remove();
+    if (sliding.incoming) { sliding.incoming.style.transition = ""; sliding.incoming.style.transform = ""; }
+    sliding = null;
+    slideReady = null;
+}
+
+// dir: 1 the next picture (the old one leaves to the left), -1 the previous one
+function slideTo(dir) {
+    const set = beyond(dir);
+    if (set) { endSlide(); set.go(); return; }
+    if (!state || state.items.length < 2) return;
+    const index = (state.index + dir + state.items.length) % state.items.length;
+    const area = el.querySelector(".gallery-stage-area");
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    endSlide();
+    if (still || !area || state.layout !== "single") { show(index); return; }
+    const width = area.clientWidth;
+
+    // A copy of what's showing, where it is now
+    let ghost = null;
+    const box = el.querySelector(".gallery-compare");
+    if (compare && !box.hidden) {
+        ghost = box.cloneNode(true);   // The Then & Now as it is (moved along by the finger, or not)
+        ghost.querySelectorAll("[id]").forEach(n => n.removeAttribute("id"));
+        // Where it is now (its place can change once the new picture shows)
+        ghost.style.cssText = `left:${box.offsetLeft}px;top:${box.offsetTop}px;width:${box.offsetWidth}px;height:${box.offsetHeight}px;right:auto;bottom:auto`;
+    } else {
+        const img = el.querySelector(".gallery-stage .viewer-canvas img");
+        if (img && img.complete) {
+            const a = area.getBoundingClientRect(), r = img.getBoundingClientRect();
+            ghost = document.createElement("div");
+            const copy = img.cloneNode(false);
+            copy.removeAttribute("class");
+            copy.style.cssText = `position:absolute;left:${r.left - a.left}px;top:${r.top - a.top}px;width:${r.width}px;height:${r.height}px;max-width:none;margin:0;transform:none`;
+            ghost.appendChild(copy);
+        }
+    }
+    if (ghost) {
+        ghost.classList.add("gallery-slide-ghost");
+        ghost.hidden = false;
+        area.appendChild(ghost);
+    }
+
+    // The viewer can say it's ready while show() runs (a photo it already has)
+    let ready = false, go = null;
+    slideReady = function () { ready = true; if (go) go(); };
+    show(index);
+
+    // What brings the new one in: its Then & Now, or the stage
+    const incoming = compare ? el.querySelector(".gallery-compare") : el.querySelector(".gallery-stage");
+    incoming.style.transition = "none";
+    incoming.style.transform = `translateX(${dir * width}px)`;
+    sliding = { ghost: ghost, incoming: incoming, timer: 0 };
+    const run = function () {
+        if (!sliding || sliding.incoming !== incoming) return;
+        slideReady = null;
+        clearTimeout(sliding.timer);
+        incoming.getBoundingClientRect();   // Its start, before the move
+        const ease = `transform ${SLIDE_MS}ms cubic-bezier(0.2, 0.7, 0.3, 1)`;
+        incoming.style.transition = ease;
+        incoming.style.transform = "";
+        if (ghost) {
+            ghost.style.transition = ease;
+            ghost.style.transform = `translateX(${-dir * width}px)`;
+        }
+        sliding.timer = setTimeout(endSlide, SLIDE_MS + 60);
+    };
+    // The new photo ready: the viewer says so ("viewed"); a Then & Now once its pictures load
+    if (compare) {
+        const imgs = [...incoming.querySelectorAll("img")];
+        const wait = imgs.filter(i => !i.complete);
+        if (!wait.length) run();
+        else {
+            let n = wait.length;
+            wait.forEach(i => i.addEventListener("load", () => { if (--n === 0) run(); }, { once: true }));
+            setTimeout(run, 150);   // Fetched ahead (preloadAround), so this is only a moment
+        }
+    } else if (ready) {
+        run();
+    } else {
+        go = run;
+    }
+    sliding.timer = setTimeout(run, 300);   // Not ready by now: slide anyway
 }
 
 function setLayout(layout) {
+    endSlide();
+    stopCompare();
     state.layout = layout;
     el.dataset.layout = layout;
     if (layout === "tiles") {
@@ -543,6 +907,8 @@ function setLayout(layout) {
     }
     showCaption();
     updateButtons();
+    autoCompare();
+    autoEmbed();
 }
 
 // ---------- Opening and closing ----------
@@ -553,11 +919,15 @@ export function openGallery(options) {
     if (!items.length) return;
     const wasOpen = isOpen();
     const layout = options.layout === "same" ? (wasOpen && state ? state.layout : "single") : options.layout;
+    compareOff = -1;
     state = {
         title: options.title || "",
+        key: options.key || null,
         items: items,
         index: Math.max(0, Math.min(options.start || 0, items.length - 1)),
-        layout: layout === "tiles" && items.length > 1 ? "tiles" : "single"
+        layout: layout === "tiles" && items.length > 1 ? "tiles" : "single",
+        next: options.next || null,
+        prev: options.prev || null
     };
     el.querySelector(".gallery-title").textContent = state.title;
     el.hidden = false;
@@ -569,13 +939,20 @@ export function openGallery(options) {
         }
     }
     setLayout(state.layout);
+    changed();
+}
+
+function changed() {
+    window.dispatchEvent(new Event("gallerychange"));
 }
 
 // An open gallery shows a title and a message instead of images (see the top)
 export function showGalleryMessage(title, message) {
     if (!isOpen()) return;
+    stopCompare();
+    stopEmbed();
     if (viewer) { viewer.destroy(); viewer = null; }
-    state = { title: title || "", items: [], index: 0, layout: state ? state.layout : "single", empty: true };
+    state = { title: title || "", key: null, items: [], index: 0, layout: state ? state.layout : "single", empty: true };
     el.querySelector(".gallery-title").textContent = state.title;
     el.querySelector(".gallery-caption").textContent = "";
     el.querySelector(".gallery-empty").textContent = message || "No images";
@@ -584,12 +961,17 @@ export function showGalleryMessage(title, message) {
     el.querySelector(".gallery-ribbon-strip").innerHTML = "";
     el.dataset.layout = "empty";
     updateButtons();
+    markCompareButtons();
     el.querySelector(".gallery-tile-size").hidden = true;
+    changed();
 }
 
 export function closeGallery() {
+    endSlide();
     if (!isOpen()) return;
     if (document.fullscreenElement) document.exitFullscreen();
+    stopCompare();
+    stopEmbed();
     if (viewer) { viewer.destroy(); viewer = null; }
     el.hidden = true;
     el.querySelector(".gallery-stage").innerHTML = "";
@@ -602,8 +984,20 @@ export function closeGallery() {
         historyPushed = false;
         history.back();
     }
+    changed();
 }
 
 export function isGalleryOpen() {
     return isOpen();
+}
+
+// The key it was opened with (openGallery), while it's open
+export function galleryKey() {
+    return isOpen() && state ? state.key : null;
+}
+
+// Whether it covers the whole page when open (phones, or floating), rather
+// than sitting beside the page
+export function galleryCoversPage() {
+    return SMALL_SCREEN.matches || loadPrefs().docked === false;
 }

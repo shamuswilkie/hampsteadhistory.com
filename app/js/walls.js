@@ -44,18 +44,19 @@ function StonewallColor(s) {
     return s === "Walked"            ? walkedColor :
            s === "Visual"            ? "yellow" :
            s === "Plan"              ? "white" :
-           s === "Lidar"             ? "white" :
+           s === "Lidar"             ? "cyan" :
            s === "Deed"              ? "white" :
            isNotThereStatus(s)       ? notThereFillColor :
            s === "Structure"         ? "magenta" :
-           "cyan";                           // Not a known status (not in the legend)
+           "#FF8C00";                        // Not a known status (not in the legend): orange
 }
 
 // Legend rows for Color mode (drawn by panel.js); keep in step with StonewallColor
 export const legendEntries = [
     { label: "Walked",       color: walkedColor, outline: "#000000" },
     { label: "Visual",       color: "yellow" },
-    { label: "Plan / LiDAR", color: "white" },
+    { label: "Plan",         color: "white" },
+    { label: "LiDAR",        color: "cyan" },
     { label: "Not There",    color: notThereFillColor, outline: notThereOutlineColor, opacity: notThereOpacity },
     { label: "Structure",    color: "magenta" }
 ];

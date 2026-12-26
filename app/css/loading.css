@@ -77,3 +77,67 @@
     cursor: pointer;
 }
 .service-notice[hidden] { display: none; }
+
+/* GPS accuracy, bottom-left while "show me where I am" is on (js/gpsaccuracy.js) */
+.gps-accuracy {
+    position: fixed;
+    left: 10px;
+    bottom: 24px;
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    padding: 0 10px;
+    white-space: nowrap;
+    background: rgba(255, 255, 255, 0.92);
+    border-radius: 4px;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+    font: 600 14px/1 sans-serif;
+    font-variant-numeric: tabular-nums;
+    color: #1b3a6b;
+    pointer-events: none;
+}
+.gps-accuracy[hidden] { display: none; }
+.gps-accuracy.stale { color: #999; }
+@media (hover: none) and (pointer: coarse) {
+    .gps-accuracy { font-size: 15px; }
+}
+.gps-accuracy.stacked {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
+    font-size: 13px;
+}
+
+/* A server that's down (js/loading.js): a chip at the bottom until it's back */
+.service-chip {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    transform: translateX(-50%);
+    z-index: 1000;
+    padding: 3px 10px;
+    border: 1px solid #c62828;
+    border-radius: 12px;
+    background: #fff;
+    color: #b71c1c;
+    font: 600 12px/1.3 sans-serif;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+}
+.service-chip[hidden] { display: none; }
+
+/* The offer to turn layers back on once it's back */
+.service-notice-buttons { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+.service-notice-buttons button {
+    padding: 3px 12px;
+    border: 1px solid #b08a2e;
+    border-radius: 4px;
+    background: #fff;
+    color: #5c4300;
+    font: inherit;
+    cursor: pointer;
+}
+.service-notice-buttons button[data-restore="yes"] { background: #5c4300; border-color: #5c4300; color: #fff; }

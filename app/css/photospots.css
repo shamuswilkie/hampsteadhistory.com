@@ -1,0 +1,111 @@
+/* Photo locations (js/photospots.js): a camera from above, turned the way it
+   pointed; a video camera where there's a Then & Now pair. The cone (what it
+   saw) shows on hover and while its photos are open (ps-on). Only the camera
+   itself takes clicks: the cone never covers anything. */
+
+.leaflet-marker-icon.ps-icon {
+    pointer-events: none !important;
+    background: none;
+    border: none;
+}
+.ps-icon svg { display: block; overflow: visible; }
+.ps-icon .ps-cam { pointer-events: auto; cursor: pointer; }
+.ps-icon .ps-body {
+    fill: #263238;
+    stroke: #fff;
+    stroke-width: 1.2;   /* Drawn 1.5 times as large (photospots.js CAM_SCALE) */
+    paint-order: stroke;
+    filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.55));
+}
+.ps-icon .ps-glass { fill: #4fc3f7; }
+.ps-icon.ps-video .ps-body { fill: #6a1b9a; }
+.ps-icon.ps-video .ps-glass { fill: #fff; }
+.ps-icon .ps-cone {
+    fill: rgba(255, 213, 79, 0.28);
+    stroke: rgba(255, 193, 7, 0.95);
+    stroke-width: 1.5;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+.ps-icon:hover .ps-cone,
+.ps-icon.ps-on .ps-cone { opacity: 1; }
+/* The chosen one (its photos open): a stronger yellow cone, video cameras' too,
+   and a yellow glow round the camera */
+.ps-icon.ps-video:hover:not(.ps-on) .ps-cone { fill: rgba(206, 147, 216, 0.3); stroke: rgba(171, 71, 188, 0.95); }
+.ps-icon.ps-on .ps-cone {
+    fill: rgba(255, 213, 79, 0.42);
+    stroke: #ffb300;
+    stroke-width: 2.2;
+}
+.ps-icon.ps-on .ps-cam {
+    filter: drop-shadow(0 0 3px #ffd54f) drop-shadow(0 0 6px #ffc107) drop-shadow(0 0 10px #ffb300);
+}
+.ps-icon.ps-on .ps-body {
+    stroke: #ffd54f;
+    stroke-width: 2.6;
+}
+
+/* Its tooltip: the description, the year, the main photo */
+.ps-tip {
+    font-size: 12.5px;
+    white-space: normal;
+    width: max-content;
+    max-width: 240px;
+    opacity: 1 !important;
+}
+.ps-tip-text { line-height: 1.35; font-weight: 600; }
+.ps-tip-year { color: #555; margin-top: 2px; }
+.ps-tip-more { margin-top: 4px; font-size: 11px; color: #555; }
+
+/* The editor's aiming handle (edit.js): drag it round to turn the camera */
+.ps-aim {
+    width: 16px !important;
+    height: 16px !important;
+    margin: -8px 0 0 -8px !important;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #ffb300;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 1px 4px rgba(0, 0, 0, 0.5);
+    cursor: grab;
+}
+.ps-aim-line { pointer-events: none; }
+
+/* Smaller as the map zooms out (photospots.js sets --ps-scale on the map),
+   the cone with it */
+.ps-icon .ps-scale {
+    transform: scale(var(--ps-scale, 1));
+    transition: transform 0.2s;
+}
+
+/* Their numbered circles, zoomed out: the landmarks' (landmarks.css), in the
+   cameras' colour so the two counts can be told apart */
+.lm-cluster.ps-cluster div { background: rgba(38, 50, 56, 0.85); box-shadow: 0 0 0 2px #4fc3f7, 0 1px 5px rgba(0, 0, 0, 0.5); }
+
+/* Search (search.js): matches ringed in the search's green, the rest faded
+   (on the icon's insides: the numbered circles set the icon's own opacity) */
+.ps-icon.ps-match .ps-cam { filter: drop-shadow(0 0 2px #00e25b) drop-shadow(0 0 3px #00e25b); }
+.ps-icon.ps-ghost svg { opacity: 0.3; }
+.lm-cluster.ps-cluster.cl-match div { box-shadow: 0 0 0 4px rgba(0, 226, 91, 0.85), 0 1px 5px rgba(0, 0, 0, 0.5); }
+
+/* How many photos a camera has (more than one), up and to the right of it,
+   only when zoomed well in (photospots.js puts ps-counts on the map) */
+.ps-icon .ps-count {
+    display: none;
+    position: absolute;
+    left: calc(50% + 10px);
+    top: calc(50% - 30px);
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    border-radius: 11px;
+    background: #fff;
+    color: #263238;
+    border: 1.5px solid rgba(0, 0, 0, 0.45);
+    font: 700 13px/19px system-ui, sans-serif;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+}
+.ps-counts .ps-icon .ps-count { display: block; }
+.ps-icon.ps-ghost .ps-count { opacity: 0.3; }

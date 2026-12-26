@@ -1,7 +1,8 @@
 // Share button (top left, under the basemap button): makes a link to the view
 // on screen, to send to someone. Opening the link shows them the same map:
 // position and zoom, basemaps (with Overlay, their order and how solid each
-// is), LiDAR, walls, plans, bounds, plan years, the open plan or marker card
+// is), LiDAR, walls, plans, bounds, plan years, the open plan, marker or
+// landmark card (and a landmark's history, if it's open)
 // and the search. settings.js reads the links; its notes list what's in them.
 //
 // The button opens a small box with the link, a Copy button, and on phones
@@ -10,10 +11,12 @@
 
 import { map } from "./map.js";
 import { loadSettings } from "./settings.js";
-import { preset, presetName } from "./presets.js";
+import { preset, presetName, presetShows } from "./presets.js";
 import { basemapsForLink } from "./basemaps.js";
 import { chosenPlanId } from "./plans.js";
 import { chosenMarkerId } from "./markers.js";
+import { chosenLandmarkId, landmarksAvailable } from "./landmarks.js";
+import { historyOpenId } from "./history.js";
 import { autoClose } from "./utils.js";
 import { searchForLink } from "./search.js";
 
@@ -23,23 +26,34 @@ export function shareLink() {
     const d = preset.defaults;
     const c = map.getCenter();
     const z = Math.round(map.getZoom() * 100) / 100;
-    const parts = [
+    let parts = [
         "v=" + c.lat.toFixed(5) + "," + c.lng.toFixed(5) + "," + z,
         "b=" + basemapsForLink()
     ];
+    // Only the rows this page has (presets.js "only")
     const lidar = (s.lidar || d.lidar || "OFF").toLowerCase();
-    parts.push("l=" + (lidar === "off" ? "off" :
+    if (presetShows("lidar")) parts.push("l=" + (lidar === "off" ? "off" :
         [lidar, Math.round(s.opacity ?? d.opacity ?? 80), s.blend || d.blend || "normal"].join(",")));
-    parts.push("w=" + (s.walls || d.walls || "OFF").toLowerCase());
-    parts.push("p=" + (s.plans || d.plans || "OFF").toLowerCase());
+    if (presetShows("walls")) parts.push("w=" + (s.walls || d.walls || "OFF").toLowerCase());
+    if (presetShows("plans")) parts.push("p=" + (s.plans || d.plans || "OFF").toLowerCase());
     const markers = (s.markers || d.markers || "ALL").toUpperCase();
-    parts.push("m=" + (markers === "ON" ? "all" : markers.toLowerCase()));
+    if (presetShows("markers")) parts.push("m=" + (markers === "ON" ? "all" : markers.toLowerCase()));
     const parcels = (s.parcels || d.parcels || "OFF").toLowerCase();
-    if (parcels !== "off") parts.push("t=" + parcels);
+    if (parcels !== "off" && presetShows("parcels")) parts.push("t=" + parcels);
+    if (landmarksAvailable) parts.push("k=" + (s.landmarks || d.landmarks || "ALL").toLowerCase());
     if (Array.isArray(s.planYears) && s.planYears.length === 2) parts.push("y=" + s.planYears.join("-"));
-    const plan = chosenPlanId(), marker = chosenMarkerId();
+    const plan = chosenPlanId(), marker = chosenMarkerId(), landmark = chosenLandmarkId();
     if (plan !== null) parts.push("s=plan-" + plan);
     else if (marker !== null) parts.push("s=marker-" + marker);
+    else if (landmark !== null && landmark !== undefined) parts.push("s=landmark-" + landmark);
+    const history = historyOpenId();
+    if (history !== null) {
+        if (landmark === null || landmark === undefined || landmark !== history || plan !== null || marker !== null) {
+            parts = parts.filter(part => !/^s=/.test(part));
+            parts.push("s=landmark-" + history);
+        }
+        parts.push("h=1");   // Its history open too
+    }
     const search = searchForLink();
     if (search) parts.push("q=" + encodeURIComponent(search.q) + "&qm=" + search.mode);
     return location.origin + location.pathname + "?" + parts.join("&");
@@ -129,9 +143,16 @@ const ShareControl = L.Control.extend({
 });
 
 let restartTimer = function () {};
+let shareControl = null;
+
+// Open the share box (a landmark's history has its own Share button: history.js)
+export function openShare() {
+    if (shareControl) shareControl.open();
+}
 
 if (presetName !== "edit") {
     const control = new ShareControl().addTo(map);
+    shareControl = control;
     const bar = control.getContainer();
     // Closes like the other panels: a tap elsewhere, or a pause (utils.js)
     restartTimer = autoClose([bar], () => control.close(), () => !control._box.hidden);

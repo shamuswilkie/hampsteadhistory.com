@@ -94,6 +94,11 @@
     grid-template-columns: 60px repeat(3, 1fr);
 }
 
+/* The main map's "Landmarks:" row needs a wider one still */
+.lidar-toggle:has([data-group="landmarks"]) .control-row {
+    grid-template-columns: 70px repeat(3, 1fr);
+}
+
 .lidar-toggle .control-row + .control-row {
     margin-top: 5px;
 }
@@ -188,6 +193,10 @@
         grid-template-columns: 68px repeat(3, minmax(60px, 1fr));
     }
 
+    .lidar-toggle:has([data-group="landmarks"]) .control-row {
+        grid-template-columns: 78px repeat(3, minmax(60px, 1fr));
+    }
+
     .lidar-toggle button {
         min-height: 40px;
         font-size: 13px;
@@ -231,3 +240,25 @@
         margin: 17px 16px 7px 0;   /* Room for the handle at each end */
     }
 }
+
+/* While NH GRANIT is down (panel.js): a corner dot on its rows' buttons, red
+   (can't load), amber (partly saved in this browser) or green (saved) */
+#map-tools button.svc-down,
+#map-tools button.svc-partly,
+#map-tools button.svc-saved { position: relative; }
+#map-tools button.svc-down { color: #999; }
+#map-tools button.svc-down::after,
+#map-tools button.svc-partly::after,
+#map-tools button.svc-saved::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1px solid #fff;
+}
+#map-tools button.svc-down::after { background: #c62828; }
+#map-tools button.svc-partly::after { background: #ef8f00; }
+#map-tools button.svc-saved::after { background: #2e7d32; }

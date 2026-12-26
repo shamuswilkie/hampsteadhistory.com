@@ -5,7 +5,8 @@
 // Leaflet-Geoman (https://geoman.io, MIT licence) for editing, drawing and snapping.
 //
 // How it works:
-//   - "Editing:" chooses the layer to work on (walls, plans, bound markers, or
+//   - "Editing:" chooses the layer to work on (walls, plans, bound markers,
+//     landmarks (landmarks.js: their details, Access and photos), or
 //     the pins that fit old maps such as Chace's 1857 map to today's: each pin
 //     goes from a spot on the old map to the same spot today; see basemaps.js).
 //     The settings panel still controls which layers show.
@@ -50,6 +51,17 @@ import { nhWallAt, nhWallCardHtml } from "./nhwalls.js";
 import { parcelCornersIn } from "./parcels.js";
 import { setMarkersData, markersShown, overrideMarkerChoice, setMarkerTooltips, townLine, photosOf, photoUrls } from "./markers.js";
 import { setOldMapPins, showOldMapPins, setOldMapFitted, OLD_MAPS } from "./basemaps.js";
+import { setLandmarksData, overrideLandmarkChoice, landmarksShown, shownLandmarkIds, landmarkPhotos, landmarkPhotoUrls,
+         landmarkEditIcon, yearOf, TYPES as LANDMARK_TYPES, ACCESS, HISTORY_HELPERS } from "./landmarks.js";
+import { historyHtml } from "./history.js";
+import { setPhotoSpotsData, overridePhotoSpotChoice, photoSpotsShown, shownPhotoSpotIds, photoSpotPhotos, photoSpotEditIcon, setLocalPhotoNames } from "./photospots.js";
+import { isPairPhoto, pairFor, pairNames, yearInName } from "./photopairs.js";
+import { mountCompare, COMPARE_MODES, COMPARE_ICONS, COMPARE_TITLES, DEFAULT_TIMING } from "../../assets/gallery/compare.js";
+import { makeFadeGif } from "./gifmaker.js";
+import { streetViewOn, streetViewAt, streetViewDate, streetViewEmbedUrl, streetViewMapsUrl } from "./streetview.js";
+import { setupBookPictures, openBookPictures } from "./bookpictures.js";
+import { setupCatalogEditor, reloadCatalog, catalogUnsaved, saveCatalog, discardCatalog, openCatalogEditor, catalogPairYears, setCatalogPairYears } from "./catalogedit.js";
+import { photoTitle, photoDetails, pairLabelOf, pairYearsOf, PAIR_TAGS } from "./photocatalog.js";
 
 // ---------- Rules ----------
 
@@ -233,6 +245,81 @@ const LAYERS = {
         show: setMarkersData,
         style: { color: "#00B7FF", weight: 3 }
     },
+    // Landmarks (landmarks.js): houses, schools, churches, mills, cemeteries...
+    landmarks: {
+        label: "Landmarks", one: "landmark", file: "Landmarks.geojson", shape: "Point",
+        photoFolder: "photos", photos: p => splitList(p.Photos), photoUrls: landmarkPhotoUrls,   // All of them, the hidden too (👁)
+        editIcon: p => landmarkEditIcon(p),   // The one being edited looks like itself
+        fields: [
+            { key: "Name", label: "Name", type: "text", hint: "e.g. Hampstead Meetinghouse, District No. 4 schoolhouse, Isaac Smith house" },
+            { key: "Type", label: "Type", type: "select", options: Object.keys(LANDMARK_TYPES), optionLabel: t => LANDMARK_TYPES[t].label,
+              hint: "Its original use (an old school that's now a house is a School: say what it became under Later use)" },
+            { key: "Built", label: "Built", type: "text", hint: "As you'd write it: 1790, c. 1790, by 1857... The year in it decides when it appears on the year slider; leave empty if not known" },
+            { key: "Gone", label: "Gone", type: "text", hint: "When it burned, was razed or moved away (empty if it's still there). From then on its pin is gray" },
+            { key: "GoneHow", label: "How it went", type: "text", hint: "e.g. burned, razed, moved (a moved building: add it again where it went)" },
+            { key: "LaterUse", label: "Later use", type: "textarea", hint: "What it became, e.g. a house since 1920; the town hall since 1958" },
+            { key: "Address", label: "Address", type: "text" },
+            { key: "Access", label: "Access", type: "select", options: Object.keys(ACCESS), optionLabel: a => ACCESS[a].label, empty: "Not known",
+              hint: "Public: open to visit. View from road: on private land, but it can be seen from a public road. Private: no public access" },
+            { key: "AccessNote", label: "Access note", type: "text", hint: "Optional, e.g. open Saturdays 1–4; ask at the town office" },
+            { key: "Summary", label: "Summary", type: "textarea", hint: "A sentence or two for its card" },
+            { key: "Sources", label: "Sources", type: "textarea", hint: "Where the facts come from, separated by semicolons" },
+            { key: "Seed", label: "Still to be checked", type: "checkbox", hint: "Ticked on the ones Claude entered from published sources and the 1892 atlas: untick it once you've checked its place and details" },
+            { key: "Cameras", label: "Cameras", type: "cameras",
+              hint: "The photo locations whose photos it shows: they're added to its photos (and kept added as the cameras change). The likeliest first; point at one to see it on the map" },
+            { key: "Photos", label: "Photos", type: "photos", hint: "In gallery order; the starred one shows on its card. 👁 hides one on the website (and shows it again); 📷: from one of its cameras" }
+        ],
+        order: ["id", "Name", "Type", "Built", "Gone", "GoneHow", "LaterUse", "Address", "Access", "AccessNote", "Summary", "Sources", "Cameras", "Photos", "Photo", "HiddenPhotos", "History", "Seed", "Test"],
+        // The hover card's order (as on the map's hover and card); the photo last
+        tipOrder: ["Name", "Type", "Built", "Gone", "GoneHow", "Access", "AccessNote", "Address", "Summary", "LaterUse", "Sources", "Seed", "Photos"],
+        blank: { Name: "", Type: "", Built: null, Gone: null, GoneHow: null, LaterUse: null, Address: null, Access: null, AccessNote: null,
+                 Summary: null, Sources: null, Cameras: null, Photos: null, Photo: null, HiddenPhotos: null, Seed: false },
+        check: function (p) {
+            const problems = {};
+            if (!String(p.Name || "").trim()) problems.Name = "Enter its name";
+            if (!LANDMARK_TYPES[p.Type]) problems.Type = p.Type ? `"${p.Type}" isn't one of the types: choose one` : "Choose its type";
+            const built = yearOf(p.Built), gone = yearOf(p.Gone);
+            if (p.Built && !built) problems.Built = "Put a year in it (e.g. 1790 or c. 1790), or leave it empty";
+            if (p.Gone && !gone) problems.Gone = "Put a year in it (e.g. 1931), or leave it empty if it's still there";
+            if (built && gone && gone < built) problems.Gone = `Gone (${gone}) before it was built (${built})`;
+            if (p.GoneHow && !p.Gone) problems.Gone = "Say when it went (or clear How it went)";
+            if (p.Access && !ACCESS[p.Access]) problems.Access = `"${p.Access}" isn't one of the choices`;
+            return problems;
+        },
+        name: function (p) { return p.Name ? String(p.Name) : `Landmark ${p.id}`; },
+        show: setLandmarksData,
+        style: { color: "#00B7FF", weight: 3 }
+    },
+    // Photo locations (photospots.js): where photos were taken from, and
+    // which way the camera pointed (the round handle turns it: aimHandle)
+    photospots: {
+        label: "Photo locations", one: "photo location", file: "PhotoLocations.geojson", shape: "Point",
+        photoFolder: "photos", photos: photoSpotPhotos, photoUrls: landmarkPhotoUrls,
+        editIcon: p => photoSpotEditIcon(p),
+        fields: [
+            { key: "Description", label: "Description", type: "textarea", hint: "Shown on hover with its main photo, e.g. The Meetinghouse from Emerson Avenue" },
+            { key: "Type", label: "Type", type: "select", options: Object.keys(LANDMARK_TYPES), optionLabel: t => LANDMARK_TYPES[t].label, empty: "Not set",
+              hint: "What the photos show, from the landmarks' types (optional): shown on hover, and found by search" },
+            { key: "Direction", label: "Direction", type: "number", hint: "Which way the camera pointed, in degrees clockwise from north (0 north, 90 east). Or drag the round handle on the map" },
+            { key: "Photos", label: "Photos", type: "photos", hint: "In gallery order; the starred one shows on hover. A photo with a Then & Now pair (◐) makes it a video camera" },
+            { key: "NoStreetView", label: "No Street View", type: "checkbox",
+              hint: "Leave Google's Street View out of this camera's gallery, e.g. when it's near a road but the photos weren't taken from it" }
+        ],
+        order: ["id", "Description", "Type", "Direction", "Photos", "Photo", "NoStreetView"],
+        dropped: ["Year"],   // No longer used: left out when saving
+        blank: { Description: "", Type: null, Direction: 0, Photos: null, Photo: null },
+        check: function (p) {
+            const problems = {};
+            if (p.Type && !LANDMARK_TYPES[p.Type]) problems.Type = `"${p.Type}" isn't one of the types: choose one`;
+            const d = p.Direction;
+            if (d !== null && d !== undefined && d !== "" && (typeof d !== "number" || d < 0 || d >= 360)) problems.Direction = "Degrees from 0 to 359";
+            if (!photoSpotPhotos(p).length) problems.Photos = "Add the photos taken from here";
+            return problems;
+        },
+        name: function (p) { return p.Description ? String(p.Description).slice(0, 50) : `Photo location ${p.id}`; },
+        show: setPhotoSpotsData,
+        style: { color: "#00B7FF", weight: 3 }
+    },
     // Pins fitting an old map (basemaps.js) to today's ground: a line of two
     // points, the spot on the old map (as its file places it), then the same
     // spot today. Shown only while they're being edited.
@@ -264,6 +351,85 @@ const LAYERS = {
         style: { color: "#FF6D00", weight: 3, opacity: 1 }
     }
 };
+
+// ---------- Added and Last updated ----------
+// Landmarks, photo locations and boundary markers keep when each was put on
+// the website (Added) and when it last changed meaningfully (Updated), as
+// YYYY-MM-DD, for showing visitors what's new. Added is set when one is made;
+// Updated by its 📅 button, or when you finish with one whose details, photos
+// or history you changed without touching Updated, the editor asks
+// (askUpdated). Moving it, aiming it, its photos' order or star don't count.
+// Both can be typed in too; ones made before these dates were kept have none.
+const DATED = { landmarks: [], photospots: ["Direction"], markers: ["Longitude", "Latitude"] };   // Kind -> its fields that don't count
+const DATE_FIELDS = [
+    { key: "Added", label: "Added", type: "date", hint: "When it was put on the website: set by itself when it's made" },
+    { key: "Updated", label: "Last updated", type: "date", today: true,
+      hint: "When its details, photos or history last changed meaningfully (for showing what's new). 📅 sets today's; the editor asks when you finish with one you changed" }
+];
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+Object.keys(DATED).forEach(function (key) {
+    const cfg = LAYERS[key];
+    cfg.dated = true;
+    cfg.minorFields = DATED[key];
+    cfg.fields = cfg.fields.concat(DATE_FIELDS);
+    cfg.order = cfg.order.concat(["Added", "Updated"]);
+    cfg.blank = Object.assign({}, cfg.blank, { Added: null, Updated: null });
+    const check = cfg.check;
+    cfg.check = function (p, f) {
+        const problems = check(p, f);
+        DATE_FIELDS.forEach(function (d) {
+            if (p[d.key] && !DATE_PATTERN.test(String(p[d.key]))) problems[d.key] = "A date as YYYY-MM-DD (or leave it empty)";
+        });
+        return problems;
+    };
+});
+
+function today() {
+    const d = new Date(), two = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+// What counts as a meaningful change: everything but its dates, its starred
+// photo, its photos' order (or a PNG becoming a JPEG) and the kind's minor fields
+function majorSig(key, p) {
+    const skip = new Set(["Added", "Updated", "Photo", "HiddenPhotos"].concat(LAYERS[key].minorFields || []));
+    const out = {};
+    Object.keys(p).sort().forEach(function (k) {
+        if (skip.has(k)) return;
+        let v = p[k];
+        if (k === "Photos") v = layerPhotos(key, p).map(f => f.replace(/\.[^./]+$/, "")).sort().join(",");
+        out[k] = v === "" || v === undefined ? null : v;
+    });
+    return JSON.stringify(out);
+}
+
+function makeBaseline(key, id) {
+    const p = data[key].byId.get(id).properties;
+    return { sig: majorSig(key, p), updated: p.Updated || null };
+}
+
+// Changed meaningfully since it was chosen, with Updated left as it was: ask
+// whether Updated should be today (not for one added today)
+function askUpdated() {
+    if (!selected || !LAYERS[selected.key].dated || !selected.baseline) return;
+    const { key, id } = selected;
+    const f = data[key].byId.get(id);
+    if (!f || data[key].removed.has(id)) return;
+    const p = f.properties, t = today();
+    const writing = typeof writerOpenText === "string" && !writer.hidden && writerId === id && writerText.value !== writerOpenText;
+    const major = majorSig(key, p) !== selected.baseline.sig || selected.historyChanged || writing;
+    if (major && (p.Updated || null) === selected.baseline.updated && p.Updated !== t && p.Added !== t) {
+        if (confirm(`You changed ${LAYERS[key].name(p)}. Set its "Last updated" date to today (${t})?\n\n` +
+            `OK: yes (it'll show as updated). Cancel: leave it ${p.Updated ? "at " + p.Updated : "empty"} (a small fix, say).`)) {
+            p.Updated = t;
+            changed(key);
+            record(true);
+        }
+    }
+    selected.baseline = makeBaseline(key, id);
+    selected.historyChanged = false;
+    if (writing) writerOpenText = writerText.value;
+}
 
 // An NHDOT sheet's plan number and year, from its project
 function deriveNhdot(p) {
@@ -395,6 +561,10 @@ panel.innerHTML = `
             </span>
         </div>
         <form class="edit-form" autocomplete="off"></form>
+    </div>
+    <div class="edit-row edit-catalog">
+        <button type="button" data-act="catalog" title="Every photo's title, year, type, source and contributor, and the folders' names and order">Photo details…</button>
+        <button type="button" data-act="bookpictures" title="Every picture in the Noyes books, and which are in the catalog yet: start a new photo's details from one">Book pictures…</button>
     </div>
     <div class="edit-row edit-folder">
         <span class="edit-folder-name"></span>
@@ -643,7 +813,7 @@ $(".edit-sheets-remove").addEventListener("change", function () {
 
 // Unsaved sheet removals and image fits (besides the layers' changes)
 function unsavedExtras() {
-    return Object.keys(sheetRemovals).length + unsavedPlanFits();
+    return Object.keys(sheetRemovals).length + unsavedPlanFits() + unsavedHistories().length + catalogUnsaved();
 }
 map.on("planfitchange", refreshPanel);
 
@@ -667,7 +837,11 @@ function defaultHint() {
             : "Pins bend an old map to fit today's: each goes from a spot on the old map to the same spot today. Choose the old map below (and show it from the basemap list, overlaid on an aerial or topo). With \"Show fitted\" off, it shows where its source puts it: + then click the spot on the old map, then the same spot today. Click a pin to change it.";
     }
     if (!isLayerShown(active)) return `${cfg.label} are turned off in the settings panel: turn them on to edit them.`;
+    if (selected && selected.key === "landmarks") return "Drag it to move it. Unsaved changes show on the map as you type.";
+    if (selected && selected.key === "photospots") return "Drag the camera to move it, and the round handle to aim it (or type its Direction). Unsaved changes show on the map as you type.";
+    if (active === "photospots") return "Click a camera to edit it, or + (beside Photo locations) to add one where you stood. Only those shown for the year slider's years (and the Photos choice) can be clicked.";
     if (selected && LAYERS[selected.key].shape === "Point") return "Drag the marker to move it (it snaps to nearby walls, plans and markers). Typing its GPS position moves it there.";
+    if (active === "landmarks") return "Click a landmark to edit it, or + (beside Landmarks) to add one. Only those shown for the year slider's years (and Standing) can be clicked: widen the years to reach the rest. \"Check all\" lists any with problems.";
     return selected
         ? (selected.key === "walls"
             ? "Drag a point to move it; drag or click a dot between points to add one; click a point and press Delete to delete it. Right-click a point for Delete point or Split; right-click any wall for its Status and Sparse."
@@ -725,13 +899,16 @@ const SITE_DATA = new URL("../data/", import.meta.url);
 async function loadLayer(key) {
     const cfg = LAYERS[key];
     let text, lastModified = null, source;
-    if (dataDir) {
-        const file = await (await dataDir.getFileHandle(cfg.file)).getFile();
+    let handle = null;
+    if (dataDir) handle = await dataDir.getFileHandle(cfg.file).catch(() => null);   // A layer newer than the folder's files: the website's copy
+    if (handle) {
+        const file = await handle.getFile();
         text = await file.text();
         lastModified = file.lastModified;
         source = "folder";
     } else {
-        text = await (await fetch(new URL(cfg.file, SITE_DATA), { cache: "no-store" })).text();
+        const r = await fetch(new URL(cfg.file, SITE_DATA), { cache: "no-store" }).catch(() => null);
+        text = r && r.ok ? await r.text() : '{"type":"FeatureCollection","features":[]}';   // None yet: an empty one
         source = "site";
     }
     const fc = JSON.parse(text);
@@ -806,6 +983,7 @@ function nextId(key) {
 }
 
 function changed(key) {
+    if (key === "photospots") queueStreetView();
     storeEdits(key);
     bboxCache.delete(key);
     refreshPanel();
@@ -820,7 +998,7 @@ function redraw(key) {
     const layer = data[key];
     const hide = selected && selected.key === key ? selected.id : null;
     // Markers: the town line still goes through the one being edited, so all go, with its id
-    const keep = LAYERS[key].shape === "Point" || LAYERS[key].keepEdited ? f => !layer.removed.has(f.properties.id)
+    const keep = (LAYERS[key].shape === "Point" && !LAYERS[key].editIcon) || LAYERS[key].keepEdited ? f => !layer.removed.has(f.properties.id)
         : f => !layer.removed.has(f.properties.id) && f.properties.id !== hide;
     LAYERS[key].show(Object.assign({}, layer.fc, { features: layer.features.filter(keep) }), hide);
     scheduleSnapTargets();
@@ -830,6 +1008,8 @@ function redraw(key) {
 function isLayerShown(key) {
     if (key === "walls") return wallsShown();
     if (key === "markers") return markersShown();
+    if (key === "landmarks") return landmarksShown();
+    if (key === "photospots") return photoSpotsShown();
     if (key === "pins") return active === "pins";
     return shownPlanIds().size > 0 || (selected && selected.key === key);
 }
@@ -838,6 +1018,8 @@ function isLayerShown(key) {
 function shownIds(key) {
     if (key === "walls") return wallsShown() ? null : new Set();
     if (key === "markers") return markersShown() ? null : new Set();
+    if (key === "landmarks") return landmarksShown() ? shownLandmarkIds() : new Set();   // By the year slider and Standing
+    if (key === "photospots") return photoSpotsShown() ? shownPhotoSpotIds() : new Set();   // By the year slider and Then & Now
     if (key === "pins") {
         if (active !== "pins" || !data.pins) return new Set();
         return new Set(data.pins.features.filter(f => f.properties.Map === pinMap).map(f => f.properties.id));
@@ -965,21 +1147,55 @@ document.addEventListener("pointerdown", function (e) {
     }
 }, true);
 
-function onPick(latlng, target) {
-    if (drawing || downInPanel || Date.now() - lastDrag < 400) return;
+// A click on another kind of thing than "Editing" is set to switches to that
+// kind and picks it, in one click (whatever was being edited is let go):
+// points first (the one the click came from, if a landmark, photo location or
+// marker), then lines, then shapes. While something is being edited, a shape
+// counts only when the click is on its edge: a click inside one just lets go
+// (as a click on empty map does).
+const PICK_ORDER = ["landmarks", "photospots", "markers", "walls", "plans", "nhdot"];
+
+function otherAt(latlng, first) {
+    const keys = first ? [first].concat(PICK_ORDER.filter(k => k !== first)) : PICK_ORDER;
+    for (const key of keys) {
+        if (key === active || !data[key] || !isLayerShown(key)) continue;
+        const id = featureAt(key, latlng, selected ? { edgesOnly: true } : undefined);
+        if (id !== null) return { key: key, id: id };
+    }
+    return null;
+}
+
+function onPick(latlng, target, from) {
+    // While a drag is still finishing: letting go of a dragged marker or
+    // landmark clicks the map before Geoman reports the drop (it waits 10 ms),
+    // and that click mustn't deselect it (it would go back where it was)
+    if (drawing || dragging || downInPanel || Date.now() - lastDrag < 400) return;
+    if (target && selected && selected.layer.getElement && selected.layer.getElement() &&
+        selected.layer.getElement().contains(target)) return;   // On the one being edited
     // Clicks on the points of the one being edited are Geoman's
     if (target && target.closest && target.closest(".marker-icon, .edit-panel, .edit-end-plus")) return;
     pickVertex(null);
     if (pinsLocked()) return;
+    if (cameraPicking && selected && selected.key === "landmarks") {   // Picking its cameras: a click on one ticks or unticks it
+        const cam = isLayerShown("photospots") ? featureAt("photospots", latlng) : null;
+        if (cam !== null) toggleCamera(cam, !landmarkCameras(data.landmarks.byId.get(selected.id).properties).includes(cam));
+        return;
+    }
+    const id = isLayerShown(active) || selected ? featureAt(active, latlng) : null;
+    if (id === null && !drawing) {
+        const other = otherAt(latlng, from);
+        if (other) { setActive(other.key); select(other.key, other.id); return; }   // setActive lets go of the one being edited
+    }
     if (!isLayerShown(active) && !selected) return;
-    const id = featureAt(active, latlng);
     if (id === null) finish();
     else if (!selected || selected.key !== active || selected.id !== id) select(active, id);
 }
 
 map.on("click", function (e) { onPick(e.latlng, e.originalEvent.target); });
 overridePlanChoice(function (e) { onPick(e.latlng, e.originalEvent.target); });
-overrideMarkerChoice(function (e) { onPick(e.latlng, e.originalEvent.target); });
+overrideMarkerChoice(function (e) { onPick(e.latlng, e.originalEvent.target, "markers"); });
+overrideLandmarkChoice(function (e) { onPick(e.latlng, null, "landmarks"); });
+overridePhotoSpotChoice(function (e) { onPick(e.latlng, null, "photospots"); });
 setMarkerTooltips(false);   // The form shows the details
 setPlanHover(false);   // The editor does its own highlighting
 
@@ -996,17 +1212,23 @@ const editOptions = key => LAYERS[key].twoPoints ? Object.assign({ hideMiddleMar
 // keepHistory: the same one again (after Undo, or adding points), keeping its Undo steps
 function select(key, id, zoom, keepHistory) {
     if (key === "pins" && pinsLocked()) return;
-    const history = keepHistory && selected && selected.key === key && selected.id === id ? selected.history : null;
-    finish();
+    const same = keepHistory && selected && selected.key === key && selected.id === id;
+    const history = same ? selected.history : null;
+    const baseline = same ? selected.baseline : null;   // The same one again: no asking about Updated yet
+    const cameraStart = same ? selected.cameraStart : null;
+    finish(same ? { quiet: true } : undefined);
     const cfg = LAYERS[key];
     const f = data[key].byId.get(id);
     if (!f) return;
     const layer = cfg.shape === "Point"
         ? L.marker(L.latLng(f.geometry.coordinates[0][1], f.geometry.coordinates[0][0]), {
-            icon: L.divIcon({ className: "edit-point", iconSize: [20, 20] }), snapIgnore: true
+            icon: cfg.editIcon ? cfg.editIcon(f.properties) : L.divIcon({ className: "edit-point", iconSize: [20, 20] }),
+            snapIgnore: true, zIndexOffset: 1000
         })
         : L.geoJSON(f, { style: cfg.style, pane: "editing", snapIgnore: true }).getLayers()[0];
     selected = { key: key, id: id, layer: layer, history: history || [JSON.stringify(f)] };
+    if (cfg.dated) selected.baseline = baseline || makeBaseline(key, id);
+    if (key === "photospots") selected.cameraStart = cameraStart || photoSpotPhotos(f.properties).slice();   // For its landmarks (syncCamera)
     clearHover();
     layer.addTo(map);
     layer.pm.enable(editOptions(key));
@@ -1033,7 +1255,7 @@ function select(key, id, zoom, keepHistory) {
     });
     layer.on("pm:vertexclick", function (e) { if (e.markerEvent) pickVertex(e.markerEvent.target); });
     layer.on("pm:dragstart", function () { lastDrag = Date.now(); dragging = true; clearTimeout(recordTimer); });
-    layer.on("pm:drag", function () { showGhosts(layer.getLatLng()); });
+    layer.on("pm:drag", function () { showGhosts(layer.getLatLng()); placeAimHandle(); });
     layer.on("pm:dragend", function () {
         lastDrag = Date.now();
         dragging = false;
@@ -1044,6 +1266,7 @@ function select(key, id, zoom, keepHistory) {
         refreshPanel();
     });
     redraw(key);
+    if (key === "photospots") showAimHandle();
     if (zoom && layer.getBounds) map.fitBounds(layer.getBounds(), { maxZoom: 19, padding: [80, 80] });
     else if (zoom) map.setView(layer.getLatLng(), Math.max(map.getZoom(), 17));
     renderForm();
@@ -1060,18 +1283,182 @@ function geometryEdited() {
     if (LAYERS[selected.key].shape === "Point" || LAYERS[selected.key].keepEdited) redraw(selected.key);   // The town line follows; an old map refits
 }
 
-// Stop editing (keeping the changes)
-function finish() {
+// ---------- Aiming a photo location ----------
+// The one being edited has a round handle out in front of its lens: dragging
+// it round turns the camera (its Direction: degrees clockwise from north).
+const AIM_REACH = 74;   // Pixels from the camera to the handle
+let aim = null;         // { handle, line }
+
+function aimPoint() {
+    const props = data.photospots.byId.get(selected.id).properties;
+    const a = (Number(props.Direction) || 0) * Math.PI / 180;
+    const c = map.latLngToLayerPoint(selected.layer.getLatLng());
+    return map.layerPointToLatLng(c.add([Math.sin(a) * AIM_REACH, -Math.cos(a) * AIM_REACH]));
+}
+
+function showAimHandle() {
+    hideAimHandle();
+    if (!selected || selected.key !== "photospots") return;
+    const handle = L.marker(aimPoint(), {
+        icon: L.divIcon({ className: "ps-aim", iconSize: [16, 16] }),
+        draggable: true, zIndexOffset: 1100, pmIgnore: true, snapIgnore: true, title: "Drag round to aim the camera"
+    }).addTo(map);
+    const line = L.polyline([selected.layer.getLatLng(), handle.getLatLng()], {
+        color: "#ffb300", weight: 2, dashArray: "4 4", interactive: false, pmIgnore: true, snapIgnore: true, className: "ps-aim-line"
+    }).addTo(map);
+    handle.on("dragstart", function () { lastDrag = Date.now(); dragging = true; clearTimeout(recordTimer); });
+    handle.on("drag", function () {
+        if (!selected) return;
+        const c = map.latLngToContainerPoint(selected.layer.getLatLng());
+        const h = map.latLngToContainerPoint(handle.getLatLng());
+        let deg = Math.round(Math.atan2(h.x - c.x, -(h.y - c.y)) * 180 / Math.PI);
+        if (deg < 0) deg += 360;
+        const props = data.photospots.byId.get(selected.id).properties;
+        props.Direction = deg % 360;
+        selected.layer.setIcon(photoSpotEditIcon(props));
+        line.setLatLngs([selected.layer.getLatLng(), handle.getLatLng()]);
+        const input = form.querySelector('[name="Direction"]');
+        if (input) input.value = props.Direction;
+        changed("photospots");
+    });
+    handle.on("dragend", function () {
+        lastDrag = Date.now();
+        dragging = false;
+        placeAimHandle();   // Back out to its reach, in line with the lens
+        record(true);
+        showProblems();
+        refreshPanel();
+    });
+    aim = { handle: handle, line: line };
+}
+
+function placeAimHandle() {
+    queueStreetView();
+    if (!aim || !selected || selected.key !== "photospots") return;
+    const at = aimPoint();
+    aim.handle.setLatLng(at);
+    aim.line.setLatLngs([selected.layer.getLatLng(), at]);
+}
+
+function hideAimHandle() {
+    queueStreetView();
+    if (!aim) return;
+    map.removeLayer(aim.handle);
+    map.removeLayer(aim.line);
+    aim = null;
+}
+map.on("zoomend", placeAimHandle);   // The handle keeps its distance on screen
+
+// ---------- Street View while placing a camera (streetview.js) ----------
+// In the map's lower right corner while a photo location is being edited: the
+// Street View panorama nearest the camera, facing its Direction, following it
+// (a moment after it's moved or turned). Looking around in it doesn't move the
+// camera. It can be made bigger, or folded down to its title bar (remembered).
+const SV_STORE = "hampsteadHistory.edit.streetview";
+const svPrefs = (function () { try { return JSON.parse(localStorage.getItem(SV_STORE)) || {}; } catch (err) { return {}; } })();
+const svBox = document.createElement("div");
+svBox.className = "edit-streetview";
+svBox.hidden = true;
+svBox.innerHTML = `<div class="edit-sv-bar">
+        <button type="button" class="edit-sv-title" data-sv="fold" title="Fold it down, or open it again">Street View</button>
+        <a class="edit-sv-maps" target="_blank" rel="noopener" title="Open it in Google Maps, in a new tab">Google Maps ↗</a>
+        <button type="button" data-sv="size" title="Bigger or smaller">⤢</button>
+        <button type="button" data-sv="fold" class="edit-sv-fold" title="Fold it down, or open it again">▾</button>
+    </div>
+    <div class="edit-sv-body"></div>`;
+map.getContainer().appendChild(svBox);
+L.DomEvent.disableClickPropagation(svBox);
+L.DomEvent.disableScrollPropagation(svBox);
+let svTimer = 0, svUrl = null;
+
+function svMark() {
+    svBox.classList.toggle("folded", Boolean(svPrefs.folded));
+    svBox.classList.toggle("big", Boolean(svPrefs.big));
+    svBox.querySelector(".edit-sv-fold").textContent = svPrefs.folded ? "▴" : "▾";
+}
+svMark();
+
+svBox.addEventListener("click", function (e) {
+    const btn = e.target.closest("[data-sv]");
+    if (!btn) return;
+    if (btn.dataset.sv === "fold") svPrefs.folded = !svPrefs.folded;
+    if (btn.dataset.sv === "size") { svPrefs.big = !svPrefs.big; svPrefs.folded = false; }
+    try { localStorage.setItem(SV_STORE, JSON.stringify(svPrefs)); } catch (err) { /* Just for now */ }
+    svMark();
+    updateStreetView();
+});
+
+function queueStreetView() {
+    clearTimeout(svTimer);
+    svTimer = setTimeout(updateStreetView, 500);
+}
+
+function updateStreetView() {
+    clearTimeout(svTimer);
+    const props = selected && selected.key === "photospots" && data.photospots && data.photospots.byId.get(selected.id);
+    if (!props || !selected.layer.getLatLng) {
+        svBox.hidden = true;
+        return;
+    }
+    const p = props.properties;
+    const ll = selected.layer.getLatLng();
+    svBox.hidden = false;
+    svBox.querySelector(".edit-sv-maps").href = streetViewMapsUrl(ll.lat, ll.lng, p.Direction);
+    const body = svBox.querySelector(".edit-sv-body");
+    if (svPrefs.folded) return;
+    if (p.NoStreetView === true) {   // Ticked off for this camera
+        svBox.querySelector(".edit-sv-title").textContent = "Street View";
+        if (svUrl !== "off") body.innerHTML = `<p class="edit-sv-note">Turned off for this camera ("No Street View" is ticked), so its gallery won't have one.</p>`;
+        svUrl = "off";
+        svAsked = {};
+        return;
+    }
+    if (!streetViewOn) {
+        if (svUrl !== "none") body.innerHTML = `<p class="edit-sv-note">Street View needs a Google API key: see the top of app/js/streetview.js. ` +
+            `Meanwhile, Google Maps (above) opens it in a new tab.</p>`;
+        svUrl = "none";
+        return;
+    }
+    const asked = svAsked = {};
+    streetViewAt(ll.lat, ll.lng).then(function (found) {
+        if (asked !== svAsked || svPrefs.folded) return;   // Moved on since
+        const title = svBox.querySelector(".edit-sv-title");
+        const when = found.ok && streetViewDate(found.date);
+        title.textContent = when ? "Street View · " + when : "Street View";
+        if (!found.ok) {
+            if (svUrl !== "nothing") body.innerHTML = `<p class="edit-sv-note">No Street View within 50 m of here, so this camera's gallery won't have one. ` +
+                `Move the camera near a road with Street View and it shows here.</p>`;
+            svUrl = "nothing";
+            return;
+        }
+        const url = streetViewEmbedUrl(ll.lat, ll.lng, p.Direction, found.pano);
+        if (url === svUrl && body.querySelector("iframe")) return;
+        svUrl = url;
+        body.innerHTML = `<iframe src="${esc(url)}" title="Google Street View" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>`;
+    });
+}
+let svAsked = null;
+
+// Stop editing (keeping the changes); options.quiet: without asking about Updated
+function finish(options) {
+    closeWriter();
+    endCameraPick();
     if (!selected) return;
+    if (!(options && options.quiet)) askUpdated();
+    const offer = !(options && options.quiet) && selected.key === "photospots" ? syncCamera(selected.id, selected.cameraStart) : null;
+    if (offer) setTimeout(offer, 0);   // Once it's let go: offer to go to its landmark
+    clearCameraLinks();
     clearTimeout(recordTimer);
     const { key, layer } = selected;
     pickVertex(null);
     layer.pm.disable();
     map.removeLayer(layer);
+    hideAimHandle();
     selected = null;
     endHandles.clearLayers();
     clearGhosts();
     form.innerHTML = "";
+    closePhotoDock();
     redraw(key);
     refreshPanel();
 }
@@ -1237,15 +1624,16 @@ function hoverCardHtml(key, f) {
     const p = f.properties;
     let html = `<div class="marker-tip-title">${esc(cfg.name(p))}</div><div class="edit-tip-id">ID ${esc(p.id)}</div>`;
     let thumb = "";
-    cfg.fields.forEach(function (field) {
+    const fields = cfg.tipOrder ? cfg.tipOrder.map(k => cfg.fields.find(f => f.key === k)).filter(Boolean) : cfg.fields;
+    fields.forEach(function (field) {
         if (field.type === "photos") {
-            const photos = photosOf(p);
+            const photos = layerPhotos(key, p);
             if (!photos.length) return;
             const star = p.Photo && photos.includes(p.Photo) ? p.Photo : null;
             html += `<div class="edit-tip-row"><b>Photos:</b> ${photos.length}${star ? ", ★ set" : ", none starred (the first shows)"}</div>`;
             const file = star || photos[0];
-            thumb = `<img class="marker-tip-photo" src="${esc(photoUrls(file).thumb)}" data-folder="${esc(cfg.photoFolder)}" data-file="${esc(file)}" alt="">` +
-                `<div class="edit-tip-offsite" hidden>Not on the website yet: shown here from your folder; it shows on the map once it's pushed live.</div>`;
+            thumb = `<img class="marker-tip-photo" ${photoSrc(key, file, 400)} data-folder="${esc(cfg.photoFolder)}" data-file="${esc(file)}" alt="">` +
+                `<div class="edit-tip-offsite"${layerPhotoUrls(key, file).width ? " hidden" : ""}>Not on the website yet: shown here from your folder; it shows on the map once it's pushed live.</div>`;
             return;
         }
         const value = shownValue(field, p[field.key]);
@@ -1272,11 +1660,16 @@ function placeHoverCard(latlng) {
 
 function showHover(latlng) {
     if (drawing || dragging) return clearHover();
-    const editable = data[active] && isLayerShown(active);
-    let id = editable ? featureAt(active, latlng, { exclude: selected && selected.key === active ? selected.id : null }) : null;
+    // Picking a landmark's cameras: only cameras light up
+    const picking = cameraPicking && selected && selected.key === "landmarks";
+    const key = picking ? "photospots" : active;
+    const editable = data[key] && isLayerShown(key);
+    let id = editable ? featureAt(key, latlng, { exclude: selected && selected.key === key ? selected.id : null }) : null;
     // Nothing of ours here: an NH Stone Wall Mapper wall, if they're on (nhwalls.js)
-    const nhWall = id === null ? nhWallAt(latlng) : null;
+    const nhWall = id === null && !picking ? nhWallAt(latlng) : null;
     if (nhWall) id = "nh:" + nhWall.feature.properties.OBJECTID;
+    const fid = id;
+    if (id !== null) id = key + ":" + id;
     if (id === hoverId) { if (id !== null) placeHoverCard(latlng); return; }
     clearHover();
     if (id === null) return;
@@ -1288,7 +1681,8 @@ function showHover(latlng) {
         L.geoJSON(nhWall.feature, { style: HOVER.Line, pane: "hover", interactive: false, pmIgnore: true, snapIgnore: true }).addTo(hoverLayer);
         return;
     }
-    hoverCard.innerHTML = hoverCardHtml(active, data[active].byId.get(id));
+    hoverCard.innerHTML = hoverCardHtml(key, data[key].byId.get(fid));
+    fillLocalPhotos(hoverCard);
     hoverCard.classList.add("visible");
     placeHoverCard(latlng);
     const img = hoverCard.querySelector("img");
@@ -1307,9 +1701,9 @@ function showHover(latlng) {
             if (hoverId === id) placeHoverCard(latlng);
         });
     }
-    L.geoJSON(data[active].byId.get(id), {
-        style: HOVER[LAYERS[active].shape], pane: "hover", interactive: false, pmIgnore: true, snapIgnore: true,
-        pointToLayer: (f, ll) => L.circleMarker(ll, Object.assign({ radius: 10 }, HOVER.Point))
+    L.geoJSON(data[key].byId.get(fid), {
+        style: HOVER[LAYERS[key].shape], pane: "hover", interactive: false, pmIgnore: true, snapIgnore: true,
+        pointToLayer: (f, ll) => L.circleMarker(ll, Object.assign({ radius: key === "landmarks" ? 18 : 10 }, HOVER.Point))
     }).addTo(hoverLayer);
     map.getContainer().style.cursor = "pointer";
 }
@@ -1374,7 +1768,7 @@ function esc(s) {
 }
 
 function renderForm() {
-    if (!selected) { form.innerHTML = ""; return; }
+    if (!selected) { form.innerHTML = ""; syncPhotoDock(); return; }
     const cfg = LAYERS[selected.key];
     const p = data[selected.key].byId.get(selected.id).properties;
     let html = "";
@@ -1384,7 +1778,7 @@ function renderForm() {
         if (field.type === "select") {
             const options = field.options.includes(value) || !value ? field.options : [value].concat(field.options);
             input = `<select name="${field.key}">
-                ${value ? "" : `<option value="" selected>Choose…</option>`}
+                ${field.empty ? `<option value=""${value ? "" : " selected"}>${esc(field.empty)}</option>` : value ? "" : `<option value="" selected>Choose…</option>`}
                 ${options.map(o => `<option value="${esc(o)}"${o === value ? " selected" : ""}>${esc(field.optionLabel ? field.optionLabel(o) : o)}${field.options.includes(o) ? "" : " (no longer used)"}</option>`).join("")}
             </select>`;
         } else if (field.type === "checkbox") {
@@ -1393,6 +1787,11 @@ function renderForm() {
             input = `<textarea name="${field.key}" rows="3">${esc(value)}</textarea>`;
         } else if (field.type === "photos") {
             input = photosHtml(p);
+        } else if (field.type === "cameras") {
+            input = camerasHtml(p);
+        } else if (field.type === "date") {
+            input = `<span class="edit-date"><input type="date" name="${field.key}" value="${esc(value || "")}">` +
+                (field.today ? `<button type="button" class="edit-icon edit-today" data-today="${field.key}" title="Set to today">📅</button>` : "") + `</span>`;
         } else if (field.type === "shown") {
             input = `<span class="edit-value">${value == null || value === "" ? "–" : esc(typeof value === "number" ? value.toFixed(3) : value)}</span>`;
         } else {
@@ -1400,14 +1799,18 @@ function renderForm() {
         }
         const checkbox = field.type === "checkbox";
         html += `<div class="edit-field${checkbox ? " edit-checkbox" : ""}" data-field="${field.key}">
-            ${checkbox ? `<label>${input} ${esc(field.label)}</label>` : `<label>${esc(field.label)}${input}</label>`}
+            ${checkbox ? `<label>${input} ${esc(field.label)}</label>` : field.type === "cameras" ? `<div class="edit-field-title">${esc(field.label)}</div>${input}` : `<label>${esc(field.label)}${input}</label>`}
             ${field.hint ? `<div class="edit-field-hint">${esc(field.hint)}</div>` : ""}
             <div class="edit-problem"></div>
         </div>`;
     });
     html += onMapHtml(selected.key, p);
+    html += historyFormHtml(selected.key, p);
     form.innerHTML = html;
+    fillLocalPhotos(form);
     showProblems();
+    drawCameraLinks();
+    syncPhotoDock();   // The photos panel down the right
 }
 
 // Plans and NHDOT sheets with images: buttons to lay each on the map
@@ -1544,10 +1947,33 @@ function fieldValue(field, el) {
 // into the folder.
 
 const photoFiles = {};    // Folder -> file names
-const localPhotos = {};   // "folder/file" -> object URL of the file in the website folder
 
-async function photoDir(folder) {
-    return (await (await photosDir.getDirectoryHandle("assets")).getDirectoryHandle("images")).getDirectoryHandle(folder);
+async function photoDir(folder) {   // A folder under assets/images/, e.g. "photos" or "plans/deeds"
+    let dir = await (await photosDir.getDirectoryHandle("assets")).getDirectoryHandle("images");
+    for (const part of folder.split("/")) dir = await dir.getDirectoryHandle(part);
+    return dir;
+}
+
+// Photos can be sorted into subfolders of the photo folder: they're named by
+// their path within it, e.g. "Schools/District 4.jpg" (tools/build_photo_copies.py
+// makes their copies the same way). Every photo in a folder, as such paths:
+async function photoPaths(dir, prefix) {
+    const out = [];
+    for await (const [name, handle] of dir.entries()) {
+        if (handle.kind === "file" && /\.(png|jpe?g|webp|tiff?|gif)$/i.test(name)) out.push(prefix + name);
+        else if (handle.kind === "directory" && !(prefix === "" && (name === "screen" || name === "thumbs"))) {
+            out.push(...await photoPaths(handle, prefix + name + "/"));
+        }
+    }
+    return out;
+}
+
+// A photo's file, from its path
+async function photoFileHandle(folder, path) {
+    let dir = await photoDir(folder);
+    const parts = String(path).split("/");
+    for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
+    return dir.getFileHandle(parts[parts.length - 1]);
 }
 
 async function loadPhotoFiles() {
@@ -1558,11 +1984,7 @@ async function loadPhotoFiles() {
         let names = null;
         if (photosDir) {
             try {
-                const dir = await photoDir(folder);
-                names = [];
-                for await (const [name, handle] of dir.entries()) {
-                    if (handle.kind === "file" && /\.(png|jpe?g|webp|tiff?)$/i.test(name)) names.push(name);
-                }
+                names = await photoPaths(await photoDir(folder), "");
             } catch (err) { names = null; }
         }
         if (!names) {
@@ -1574,7 +1996,12 @@ async function loadPhotoFiles() {
         photoFiles[folder] = names.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     }
     // Redrawn only when the list changed, so a field being typed in keeps its place
-    if (JSON.stringify(photoFiles) !== before && selected && LAYERS[selected.key].photoFolder) renderForm();
+    if (JSON.stringify(photoFiles) === before) return;
+    // Cameras with a Then & Now pair among the folder's photos show as video cameras at once
+    setLocalPhotoNames(photoFiles.photos);
+    if (data.photospots) redraw("photospots");
+    if (selected && selected.key === "photospots") selected.layer.setIcon(photoSpotEditIcon(data.photospots.byId.get(selected.id).properties));
+    if (selected && LAYERS[selected.key].photoFolder) renderForm();
 }
 
 window.addEventListener("focus", function () { loadPhotoFiles(); });
@@ -1582,22 +2009,89 @@ window.addEventListener("focus", function () { loadPhotoFiles(); });
 // "…": pick photos in the usual file picker, starting in the photo folder
 async function browsePhotos() {
     const folder = LAYERS[selected.key].photoFolder;
-    let dir;
-    try { dir = await photoDir(folder); } catch (err) { setNote(`Couldn't find the photo folder assets\\images\\${folder} in ${photosDir.name} on your computer.`, true); return; }
-    let handles;
+    const found = await pickPhotoFiles(folder);
+    if (!found) return;
+    const p = data[selected.key].byId.get(selected.id).properties;
+    const have = layerPhotos(selected.key, p);
+    const added = await offerConversion(folder, found.picked.filter(f => !have.includes(f)), have);
+    const photos = have.concat(added.filter(f => !have.includes(f)));
+    if (photos.length !== have.length) setPhotos(photos, p.Photo || photos[0]);
+    pickedNote(folder, found);
+}
+
+function pickedNote(folder, found) {
+    const notes = [];
+    if (found.copied.length) notes.push(`Copied into assets/images/${folder}: ${found.copied.join(", ")}.`);
+    if (found.skipped.length) notes.push(`Not added: ${found.skipped.join("; ")}.`);
+    if (notes.length) setNote(notes.join(" "), found.skipped.length > 0);
+}
+
+// Where the photo pickers open: in the folder the last photo was chosen from
+// (kept in this browser, so it lasts after a reload), or else the photo folder
+const PICKER_DB = "hampsteadHistoryEditorPicker";
+let lastPickedPhoto = null;   // A file handle: a picker given it opens in its folder
+
+function pickerStore(mode, fn) {
+    return new Promise(function (resolve, reject) {
+        const open = indexedDB.open(PICKER_DB, 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("last");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = function () {
+            const tx = open.result.transaction("last", mode);
+            const req = fn(tx.objectStore("last"));
+            tx.oncomplete = () => { resolve(req && req.result); open.result.close(); };
+            tx.onerror = () => reject(tx.error);
+        };
+    });
+}
+pickerStore("readonly", st => st.get("photo")).then(h => { if (h && !lastPickedPhoto) lastPickedPhoto = h; }).catch(() => { /* Fine: the photo folder */ });
+
+function rememberPicked(handle) {
+    if (!handle) return;
+    lastPickedPhoto = handle;
+    pickerStore("readwrite", st => st.put(handle, "photo")).catch(() => { /* Fine: remembered until a reload */ });
+}
+
+// A photo picker (showOpenFilePicker's options, without startIn), opening where
+// the last photo came from, or else in `fallback`; the files, or null if cancelled
+async function openPhotoPicker(options, fallback) {
+    const tries = [lastPickedPhoto, fallback].filter(Boolean);
+    for (const start of tries) {
+        try {
+            const handles = await window.showOpenFilePicker(Object.assign({ startIn: start }, options));
+            rememberPicked(handles[handles.length - 1]);
+            return handles;
+        } catch (err) {
+            if (err && err.name === "AbortError") return null;   // Cancelled
+            if (start === lastPickedPhoto) { lastPickedPhoto = null; continue; }   // That folder has gone: the photo folder
+        }
+    }
     try {
-        handles = await window.showOpenFilePicker({
-            id: "hampsteadHistoryPhotos",
-            startIn: dir,
-            multiple: true,
-            types: [{ description: "Photos", accept: { "image/*": [".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"] } }]
-        });
-    } catch (err) { return; }   // Cancelled
+        const handles = await window.showOpenFilePicker(options);
+        rememberPicked(handles[handles.length - 1]);
+        return handles;
+    } catch (err) { return null; }
+}
+
+// The file picker, in the photo folder: { picked (paths in the folder),
+// copied, skipped }, or null if cancelled. Photos from elsewhere are copied in.
+async function pickPhotoFiles(folder) {
+    let dir;
+    try { dir = await photoDir(folder); } catch (err) { setNote(`Couldn't find the photo folder assets\\images\\${folder} in ${photosDir.name} on your computer.`, true); return null; }
+    const handles = await openPhotoPicker({
+        id: "hampsteadHistoryPhotos",
+        multiple: true,
+        types: [{ description: "Photos", accept: { "image/*": [".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".gif"] } }]
+    }, dir);
+    if (!handles) return null;   // Cancelled
     const picked = [], copied = [], skipped = [];
     for (const handle of handles) {
         const inFolder = await dir.resolve(handle);
-        if (inFolder && inFolder.length === 1) { picked.push(handle.name); continue; }
-        if (inFolder) { skipped.push(handle.name + " (in a folder inside it)"); continue; }
+        if (inFolder && (inFolder[0] === "screen" || inFolder[0] === "thumbs") && inFolder.length > 1) {
+            skipped.push(handle.name + " (that's one of the website's copies: choose the photo itself)");
+            continue;
+        }
+        if (inFolder) { picked.push(inFolder.join("/")); continue; }   // In the folder, or a subfolder of it
         // From elsewhere: copied in, unless a different file already has that name
         let existing = null;
         try { existing = await dir.getFileHandle(handle.name); } catch (err) { /* Not there */ }
@@ -1611,58 +2105,418 @@ async function browsePhotos() {
         } catch (err) { skipped.push(handle.name + " (couldn't be copied)"); }
     }
     await loadPhotoFiles();
-    const p = data[selected.key].byId.get(selected.id).properties;
-    const have = photosOf(p);
-    const photos = have.concat(picked.filter(f => !have.includes(f)));
-    if (photos.length !== have.length) setPhotos(photos, p.Photo || photos[0]);
-    const notes = [];
-    if (copied.length) notes.push(`Copied into assets/images/${folder}: ${copied.join(", ")}.`);
-    if (skipped.length) notes.push(`Not added: ${skipped.join("; ")}.`);
-    if (notes.length) setNote(notes.join(" "), skipped.length > 0);
+    return { picked: picked, copied: copied, skipped: skipped };
 }
 
 // A photo not on the site yet: shown from the website folder instead
 async function showLocalPhoto(img) {
-    const folder = img.dataset.folder, file = img.dataset.file, key = folder + "/" + file;
-    if (!localPhotos[key] && photosDir) {
-        try {
-            const dir = await photoDir(folder);
-            localPhotos[key] = URL.createObjectURL(await (await dir.getFileHandle(file)).getFile());
-        } catch (err) { return; }
-    }
-    if (localPhotos[key]) img.src = localPhotos[key];
+    const url = await photoThumb(img.dataset.folder, img.dataset.file, Number(img.dataset.local) || 160);
+    if (url) img.src = url;
+}
+
+// ---------- The editor's own small copies of photos ----------
+// The website's lighter copies of photos (tools/build_photo_copies.py) are
+// made on GitHub, so photos added since aren't there yet, and the files
+// themselves can be very large (a 60 MB scan as a 44-pixel thumbnail makes the
+// list slow to draw and drag). The editor makes its own small copy of each,
+// once, from the website folder (or else the website), and keeps it in this
+// browser for next time (remade when the file changes).
+
+const THUMB_DB = "hampsteadHistoryEditorThumbs";
+const thumbUrls = {};        // "folder/file|size" -> object URL
+let thumbQueue = Promise.resolve();   // One at a time: big photos take a lot of memory to read
+
+function thumbStore(mode, fn) {
+    return new Promise(function (resolve, reject) {
+        const open = indexedDB.open(THUMB_DB, 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("thumbs");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = function () {
+            const tx = open.result.transaction("thumbs", mode);
+            const req = fn(tx.objectStore("thumbs"));
+            tx.oncomplete = () => { resolve(req && req.result); open.result.close(); };
+            tx.onerror = () => reject(tx.error);
+        };
+    });
+}
+
+// An object URL of a copy of the photo at most `longest` pixels wide, or null
+function photoThumb(folder, file, longest) {
+    const key = `${folder}/${file}|${longest}`;
+    if (thumbUrls[key]) return Promise.resolve(thumbUrls[key]);
+    const job = thumbQueue.then(async function () {
+        if (thumbUrls[key]) return thumbUrls[key];
+        let source = null, stamp = "site";
+        if (photosDir) {
+            try {
+                source = await (await photoFileHandle(folder, file)).getFile();
+                stamp = source.lastModified + ":" + source.size;
+            } catch (err) { source = null; }
+        }
+        let cached = null;
+        try { cached = await thumbStore("readonly", store => store.get(key)); } catch (err) { /* No store */ }
+        if (cached && cached.stamp === stamp && cached.blob && !/\.gif$/i.test(file)) return (thumbUrls[key] = URL.createObjectURL(cached.blob));
+        if (!source) {
+            try {
+                const r = await fetch(new URL(`../../assets/images/${folder}/${String(file).split("/").map(encodeURIComponent).join("/")}`, import.meta.url));
+                if (r.ok) source = await r.blob();
+            } catch (err) { /* Not there */ }
+        }
+        if (!source) return null;
+        // An animation (GIF) is shown as it is, so it moves here too
+        if (/\.gif$/i.test(file)) return (thumbUrls[key] = URL.createObjectURL(source));
+        let bitmap;
+        try { bitmap = await createImageBitmap(source, { resizeWidth: longest, resizeQuality: "high" }); }
+        catch (err) {
+            try { bitmap = await createImageBitmap(source); } catch (err2) { return null; }
+        }
+        const scale = Math.min(1, longest / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
+        if (!blob) return null;
+        thumbStore("readwrite", store => store.put({ stamp: stamp, blob: blob }, key)).catch(() => {});
+        return (thumbUrls[key] = URL.createObjectURL(blob));
+    });
+    thumbQueue = job.catch(() => null);
+    return job;
+}
+
+// An <img>'s source for a photo: the website's copy if it has one; otherwise
+// none yet (data-local: the editor's own copy, filled in by fillLocalPhotos)
+function photoSrc(key, file, longest, which) {
+    const u = layerPhotoUrls(key, file);
+    if (u.width) return `src="${esc(u[which || "thumb"])}"`;   // Copies made (Photos.json)
+    return `data-local="${longest}"`;
+}
+
+function fillLocalPhotos(root) {
+    root.querySelectorAll("img[data-local]:not([src])").forEach(function (img) {
+        photoThumb(img.dataset.folder, img.dataset.file, Number(img.dataset.local)).then(function (url) {
+            if (url) img.src = url;
+            else img.classList.add("edit-photo-missing");
+        });
+    });
+}
+
+// A feature's photos and their addresses, by layer (markers.js, landmarks.js)
+function layerPhotos(key, p) {
+    return (LAYERS[key].photos || photosOf)(p);
+}
+
+function layerPhotoUrls(key, file) {
+    return (LAYERS[key].photoUrls || photoUrls)(file);
 }
 
 function photosHtml(p) {
     const folder = LAYERS[selected.key].photoFolder;
-    const photos = photosOf(p);
+    const camPhotos = selected.key === "landmarks" ? fromCameras(p) : new Set();
+    const hiddenSet = selected.key === "landmarks" ? new Set(hiddenOf(p)) : new Set();
+    const photos = layerPhotos(selected.key, p);
     const star = p.Photo && photos.includes(p.Photo) ? p.Photo : photos[0];
-    const others = (photoFiles[folder] || []).filter(f => !photos.includes(f));
+    const others = (photoFiles[folder] || []).filter(f => !photos.includes(f) && !isPairPhoto(f));   // A Then & Now pair isn't a photo of its own
     const id = String(p.ID || "");
     // Likely ones first: names starting with the ID
     others.sort((a, b) => (b.startsWith(id) - a.startsWith(id)) || a.localeCompare(b, undefined, { numeric: true }));
     return `<div class="edit-photos">
         ${photos.map((file, i) => `
-            <div class="edit-photo">
-                <img src="${esc(photoUrls(file).thumb)}" data-folder="${esc(folder)}" data-file="${esc(file)}" alt="" loading="lazy">
+            <div class="edit-photo${hiddenSet.has(file) ? " edit-photo-hidden" : ""}" data-file="${esc(file)}" title="Drag up or down to change the gallery's order">
+                <span class="edit-photo-grip" aria-hidden="true">⠿</span>
+                <img ${photoSrc(selected.key, file, 120)} data-folder="${esc(folder)}" data-file="${esc(file)}" alt="">
+                ${camPhotos.has(file) ? `<span class="edit-photo-cam" title="From one of its cameras (kept as the camera changes)">📷</span>` : ""}
                 <span class="edit-photo-name" title="${esc(file)}">${esc(file)}</span>
                 <button type="button" class="edit-icon${file === star ? " on" : ""}" data-photo="star" data-i="${i}" title="${file === star ? "Shown in the tooltip" : "Show this one in the tooltip"}">${file === star ? "★" : "☆"}</button>
-                <button type="button" class="edit-icon" data-photo="up" data-i="${i}" title="Earlier in the gallery"${i ? "" : " disabled"}>↑</button>
-                <button type="button" class="edit-icon" data-photo="down" data-i="${i}" title="Later in the gallery"${i < photos.length - 1 ? "" : " disabled"}>↓</button>
-                <button type="button" class="edit-icon" data-photo="remove" data-i="${i}" title="Remove from this ${LAYERS[selected.key].one} (the file stays)">✕</button>
+                <button type="button" class="edit-icon edit-photo-tn${filePair(folder, file) ? " on" : ""}" data-photo="tn" data-i="${i}" title="${filePair(folder, file) ? "Then &amp; Now: this photo has a pair (see it, replace it, make a GIF)" : "Then &amp; Now: add a pair of photos for this one"}">◐</button>
+                ${selected.key === "landmarks" ? `<button type="button" class="edit-icon edit-photo-eye${hiddenSet.has(file) ? " off" : ""}" data-photo="eye" data-i="${i}" title="${hiddenSet.has(file) ? "Hidden on the website: show it again" : "Hide it on the website (it stays here, to show again)"}">👁</button>` : ""}
+                ${camPhotos.has(file) ? "" : `<button type="button" class="edit-icon" data-photo="remove" data-i="${i}" title="Remove from this ${LAYERS[selected.key].one} (the file stays)">✕</button>`}
             </div>`).join("")}
+        ${pngsOf(folder, photos).length && photosDir ? `<button type="button" class="edit-photo-convert" data-photo="convert" title="Make a JPEG of each PNG here (the photos and their Then &amp; Now pairs), delete the PNGs from the website folder, and use the JPEGs instead">${convertLabel(pngsOf(folder, photos).length)}</button>` : ""}
         <div class="edit-photo-add">
             <select data-photo="add">
                 <option value="">${others.length ? "Add a photo…" : "No other photos in the folder"}</option>
-                ${others.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join("")}
+                ${photoOptions(others)}
             </select>
-            ${"showOpenFilePicker" in window ? `<button type="button" class="edit-icon" data-photo="browse" title="${photosDir ? `Browse for photos (opens in assets\\images\\${esc(folder)} in your website folder; photos from elsewhere are copied there)` : "Choose the website's top folder (e.g. C:\\HampsteadHistoryWebsite) to browse for photos"}"${photosDir ? "" : " disabled"}>…</button>` : ""}
+            ${"showOpenFilePicker" in window ? `<button type="button" class="edit-icon" data-photo="browse" title="${photosDir ? `Browse for photos (opens where you last chose one, at first assets\\images\\${esc(folder)} in your website folder; photos from elsewhere are copied there)` : "Choose the website's top folder (e.g. C:\\HampsteadHistoryWebsite) to browse for photos"}"${photosDir ? "" : " disabled"}>…</button>` : ""}
         </div>
     </div>`;
 }
 
+// ---------- PNG photos to JPEG ----------
+// PNG scans can be huge (tens of MB) and every visitor who opens the original
+// downloads it. Adding PNG photos (or the Convert button under a feature's PNG
+// photos) offers to make a high-quality JPEG of each, in the same folder with
+// the same name, delete the PNG from the website folder (keep your originals
+// somewhere else), and use the JPEG instead, here and in any other feature
+// that shows the same photo. The files change on disk at once; the features'
+// new photo names are unsaved changes like any other, until Save.
+
+const CONVERTIBLE = /\.png$/i;
+const JPEG_QUALITY = 0.92;
+
+// Photos about to be added: the PNGs among them, and in their Then & Now pairs
+// (◐), converted if wanted. When there's something to ask, the feature's other
+// PNGs (existing: its photos and their pairs) are in the same question.
+// Returns the names to add (the JPEGs' in place of converted PNGs).
+async function offerConversion(folder, files, existing) {
+    if (!photosDir) return files;
+    if (!pngsOf(folder, files).length) return files;   // Nothing new to ask about
+    const own = files.filter(f => CONVERTIBLE.test(f));
+    const pngs = pngsOf(folder, files.concat(existing || []));
+    const others = pngs.length - own.length;
+    const where = selected && selected.key === "photospots" ? "camera" : "feature";
+    const parts = [];
+    if (own.length) parts.push(own.length === 1 ? `"${own[0].split("/").pop()}" is a PNG` : `${own.length} of these photos are PNGs`);
+    if (others) parts.push(`${own.length ? "and " : ""}${others}${own.length ? " more" : ""} picture${others > 1 ? "s" : ""} for this ${where} ` +
+        `(Then & Now pictures, or photos already on it) ${others > 1 ? "are PNGs" : "is a PNG"}${own.length ? " too" : ""}`);
+    const it = pngs.length === 1 ? "it" : pngs.length === 2 ? "both" : `all ${pngs.length}`;
+    if (!confirm(`${parts.join(", ")}. Convert ${it} to JPEG?\n\n` +
+        `OK: a high-quality JPEG is made of each, the PNG is deleted from the website folder (keep your original elsewhere), and the JPEG is used instead.\n` +
+        `Cancel: leave ${pngs.length === 1 ? "it as it is" : "them as they are"} (the Convert button can do it later).`)) return files;
+    const map = await convertPngs(folder, pngs);
+    return files.map(f => map[f] || f);
+}
+
+// The PNGs among these photos and their Then & Now pairs (◐): what Convert converts
+function pngsOf(folder, photos) {
+    const out = photos.filter(f => CONVERTIBLE.test(f));
+    photos.forEach(function (f) {
+        const pair = filePair(folder, f);
+        if (pair) [pair.then, pair.now].concat(pair.more.map(m => m.file)).filter(Boolean).forEach(p => { if (CONVERTIBLE.test(p) && !out.includes(p)) out.push(p); });
+    });
+    return out;
+}
+
+function convertLabel(n) {
+    return `Convert ${n} PNG${n > 1 ? "s" : ""} to JPEG…`;
+}
+
+// The Convert button: this feature's PNG photos (and PNGs in their Then & Now pairs)
+async function convertAttached() {
+    const { key } = selected;
+    const folder = LAYERS[key].photoFolder;
+    const pngs = pngsOf(folder, layerPhotos(key, data[key].byId.get(selected.id).properties));
+    if (!pngs.length) return;
+    if (!confirm(`Convert ${pngs.length} PNG photo${pngs.length > 1 ? "s" : ""} to JPEG?\n\n` +
+        `A high-quality JPEG is made of each in the same folder, the PNG${pngs.length > 1 ? "s are" : " is"} deleted from the website folder (keep your originals elsewhere), and every feature showing ${pngs.length > 1 ? "them" : "it"} uses the JPEG instead (unsaved changes until you Save).`)) return;
+    await convertPngs(folder, pngs);
+}
+
+// Converts the PNGs (one at a time: big ones take a lot of memory) and points
+// every feature showing them at the JPEGs. Returns { png path: jpeg path }.
+async function convertPngs(folder, pngs) {
+    const map = {}, failed = [];
+    let before = 0, after = 0;
+    for (let i = 0; i < pngs.length; i++) {
+        setNote(`Converting ${i + 1} of ${pngs.length}: ${pngs[i].split("/").pop()}…`);
+        try {
+            const result = await convertOne(folder, pngs[i]);
+            map[pngs[i]] = result.path;
+            before += result.before;
+            after += result.after;
+        } catch (err) {
+            console.error(err);
+            failed.push(`${pngs[i].split("/").pop()} (${err.message})`);
+        }
+    }
+    renamePhotoEverywhere(folder, map);
+    await renameInHistories(folder, map);
+    await loadPhotoFiles();
+    if (selected) renderForm();
+    refreshPanel();
+    const n = Object.keys(map).length;
+    const mb = b => (b / 1048576).toFixed(b < 10485760 ? 1 : 0);
+    const done = n ? `Converted ${n} photo${n > 1 ? "s" : ""} to JPEG: ${mb(before)} MB down to ${mb(after)} MB. The PNGs are deleted from the website folder; Save keeps the new names.` : "";
+    setNote([done, failed.length ? `Not converted: ${failed.join("; ")}.` : ""].filter(Boolean).join(" "), failed.length > 0);
+    return map;
+}
+
+async function convertOne(folder, path) {
+    const parts = path.split("/");
+    let dir = await photoDir(folder);
+    for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
+    const name = parts[parts.length - 1];
+    const file = await (await dir.getFileHandle(name)).getFile();
+    // A free name: Name.jpg, or Name-2.jpg... if that's taken
+    const stem = name.replace(/\.[^.]+$/, "");
+    let jpeg = stem + ".jpg";
+    for (let n = 2; await dir.getFileHandle(jpeg).then(() => true, () => false); n++) jpeg = `${stem}-${n}.jpg`;
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";   // JPEGs have no see-through parts
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY));
+    canvas.width = canvas.height = 0;   // Frees its memory now
+    if (!blob) throw new Error("too big for the browser to convert");
+    const out = await (await dir.getFileHandle(jpeg, { create: true })).createWritable();
+    await out.write(blob);
+    await out.close();
+    await dir.removeEntry(name);
+    return { path: parts.slice(0, -1).concat(jpeg).join("/"), before: file.size, after: blob.size };
+}
+
+// Every feature (in the layers using this photo folder) showing a renamed
+// photo shows it under its new name; unsaved changes, kept until Save
+function renamePhotoEverywhere(folder, map) {
+    if (!Object.keys(map).length) return;
+    Object.keys(LAYERS).filter(key => LAYERS[key].photoFolder === folder).forEach(function (key) {
+        let touched = false;
+        data[key].features.forEach(function (f) {
+            const p = f.properties;
+            const photos = layerPhotos(key, p);
+            if (!photos.some(x => map[x]) && !map[p.Photo] && !hiddenOf(p).some(x => map[x])) return;
+            const renamed = photos.map(x => map[x] || x);
+            p.Photos = renamed.length ? renamed.join(",") : null;
+            if (p.HiddenPhotos) p.HiddenPhotos = hiddenOf(p).map(x => map[x] || x).join(",");
+            if (p.Photo) p.Photo = map[p.Photo] || p.Photo;
+            touched = true;
+            if (selected && selected.key === key && selected.id === p.id) record(true);
+        });
+        if (touched) { changed(key); redraw(key); }
+    });
+}
+
+// The landmarks' written histories (content/landmarks/<id>.md) showing or
+// linking a renamed photo (photo:…) name the new one: unsaved changes, kept
+// until Save, as if typed in the writing panel
+async function renameInHistories(folder, map) {
+    if (folder !== LAYERS.landmarks.photoFolder || !Object.keys(map).length || !data.landmarks) return;
+    const ids = new Set(data.landmarks.features.map(f => String(f.properties.id)).concat(Object.keys(historyEdits)));
+    const pattern = new RegExp("photo:(" + Object.keys(map).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?=[)\\s\"'#]|$)", "g");
+    let n = 0;
+    for (const id of ids) {
+        const text = id in historyEdits ? historyEdits[id] : await loadHistoryText(id);
+        if (!text) continue;
+        const renamed = text.replace(pattern, (m, old) => "photo:" + map[old]);
+        if (renamed === text) continue;
+        historyEdits[id] = renamed;
+        n++;
+        if (writerId !== null && String(writerId) === id) {   // Open in the writing panel: it shows the new text
+            writerText.value = renamed;
+            writerText.dispatchEvent(new Event("input"));
+        }
+    }
+    if (!n) return;
+    writeLocal(HISTORY_KEY, historyEdits);
+    refreshPanel();
+}
+
+// PNGs already converted: the website converts any PNG scans and photos to
+// JPEG as it builds (tools/convert_pngs.py), and the JPEGs come back to the
+// website folder beside the PNGs. When the editor finds a PNG with its JPEG
+// beside it, it offers to delete the PNG (keep your originals elsewhere).
+const LEFTOVER_KEY = "hampsteadHistory.edit.keptPngs";   // The ones you chose to keep
+
+async function leftoverPngs() {
+    const found = [];
+    const look = async function (dir, path, deep, top) {
+        const names = new Set(), subdirs = [];
+        for await (const [name, handle] of dir.entries()) {
+            if (handle.kind === "file") names.add(name);
+            else if (deep && !(top && ["screen", "thumbs", "NHDOT", "removed", "backups"].includes(name))) subdirs.push([name, handle]);
+        }
+        names.forEach(function (name) {
+            if (!/\.png$/i.test(name)) return;
+            const stem = name.slice(0, -4);
+            if (names.has(stem + ".jpg") || names.has(stem + ".jpeg") || names.has(stem + ".JPG")) found.push({ dir: dir, name: name, path: path + name });
+        });
+        for (const [name, handle] of subdirs) await look(handle, path + name + "/", deep, false);
+    };
+    for (const [folder, deep] of [["plans/deeds", false], ["TownBoundaryMarkers", true], ["photos", true]]) {
+        try { await look(await photoDir(folder), folder + "/", deep, true); } catch (err) { /* No such folder */ }
+    }
+    return found;
+}
+
+async function checkLeftoverPngs() {
+    if (!photosDir) return;
+    let kept = [];
+    try { kept = JSON.parse(localStorage.getItem(LEFTOVER_KEY) || "[]"); } catch (err) { kept = []; }
+    const found = (await leftoverPngs()).filter(f => !kept.includes(f.path));
+    if (!found.length) return;
+    const list = found.slice(0, 8).map(f => "  " + f.path).join("\n") + (found.length > 8 ? `\n  …and ${found.length - 8} more` : "");
+    if (!confirm(`${found.length} PNG${found.length > 1 ? "s have" : " has"} been converted to JPEG for the website, and the JPEG${found.length > 1 ? "s are" : " is"} now beside ${found.length > 1 ? "them" : "it"} in your website folder:\n\n${list}\n\n` +
+        `Delete the PNG${found.length > 1 ? "s" : ""} from the website folder? (Keep your originals somewhere else.)\nCancel keeps them, and won't ask about these again.`)) {
+        try { localStorage.setItem(LEFTOVER_KEY, JSON.stringify(kept.concat(found.map(f => f.path)))); } catch (err) { /* Fine */ }
+        return;
+    }
+    const failed = [];
+    for (const f of found) {
+        try { await f.dir.removeEntry(f.name); } catch (err) { failed.push(f.path); }
+    }
+    setNote(failed.length ? `Couldn't delete: ${failed.join(", ")}.` : `Deleted ${found.length} converted PNG${found.length > 1 ? "s" : ""} from the website folder.`, failed.length > 0);
+    loadPhotoFiles();
+}
+
+// The site's smaller copies (screen/ and thumbs/, made by the Plan images
+// workflow) of photos that are gone from the website folder (deleted or
+// renamed there): offered for deleting, so the folder matches the site
+async function orphanCopies() {
+    const found = [];
+    // Every original's path (without its extension) under a photo folder, and its copies
+    const walk = async function (dir, path, originals, copies, copyTop) {
+        for await (const [name, handle] of dir.entries()) {
+            if (handle.kind === "file") {
+                if (copyTop) { if (/\.webp$/i.test(name)) copies.push({ dir: dir, name: name, key: path + name.replace(/\.webp$/i, "") }); }
+                else if (/\.(png|jpe?g|webp|tiff?|gif)$/i.test(name)) originals.add(path + name.replace(/\.[^.]+$/, ""));
+            } else if (!path && ["screen", "thumbs"].includes(name)) await walk(handle, "", originals, copies, name);
+            else if (!["backups", "NHDOT", "removed"].includes(name)) await walk(handle, path + name + "/", originals, copies, copyTop);
+        }
+    };
+    for (const folder of ["TownBoundaryMarkers", "photos", "articles"]) {
+        let top;
+        try { top = await photoDir(folder); } catch (err) { continue; }   // No such folder
+        const originals = new Set(), copies = [];
+        await walk(top, "", originals, copies, null);
+        // Windows doesn't tell names apart by case: LakeView.webp is Lakeview.jpg's
+        const have = new Set([...originals].map(k => k.toLowerCase()));
+        copies.filter(c => !have.has(c.key.toLowerCase())).forEach(c => found.push(Object.assign(c, { path: folder + "/…/" + c.key + ".webp" })));
+    }
+    return found;
+}
+
+async function checkOrphanCopies() {
+    if (!photosDir) return;
+    const found = await orphanCopies().catch(() => []);
+    if (!found.length) return;
+    const shown = [...new Set(found.map(f => f.path))];
+    const list = shown.slice(0, 8).map(p => "  " + p).join("\n") + (shown.length > 8 ? `\n  …and ${shown.length - 8} more` : "");
+    if (!confirm(`${found.length} of the site's smaller copies (in screen and thumbs) are of photos no longer in your website folder (deleted or renamed):\n\n${list}\n\n` +
+        "Delete these copies from the website folder? (The site's own are removed when it next builds them.)")) return;
+    const failed = [];
+    for (const f of found) {
+        try { await f.dir.removeEntry(f.name); } catch (err) { failed.push(f.name); }
+    }
+    setNote(failed.length ? `Couldn't delete: ${failed.join(", ")}.` : `Deleted ${found.length} copies of photos no longer in the folder.`, failed.length > 0);
+}
+
+// A list of photos for a <select>, those in subfolders grouped by subfolder
+function photoOptions(files) {
+    const top = files.filter(f => !f.includes("/"));
+    const groups = new Map();
+    files.filter(f => f.includes("/")).forEach(function (f) {
+        const sub = f.slice(0, f.lastIndexOf("/"));
+        if (!groups.has(sub)) groups.set(sub, []);
+        groups.get(sub).push(f);
+    });
+    const option = f => `<option value="${esc(f)}">${esc(f.split("/").pop())}</option>`;
+    return top.map(option).join("") +
+        [...groups.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+            .map(sub => `<optgroup label="${esc(sub)}">${groups.get(sub).map(option).join("")}</optgroup>`).join("");
+}
+
 function setPhotos(photos, star) {
     const p = data[selected.key].byId.get(selected.id).properties;
+    if (selected.key === "landmarks") setHidden(p, hiddenOf(p).filter(f => photos.includes(f)));   // Only ones it still has
     p.Photos = photos.length ? photos.join(",") : null;
     p.Photo = star && photos.includes(star) ? star : (photos[0] || null);
     changed(selected.key);
@@ -1675,37 +2529,1143 @@ form.addEventListener("click", function (e) {
     const btn = e.target.closest("button[data-photo]");
     if (!btn || !selected) return;
     if (btn.dataset.photo === "browse") { browsePhotos(); return; }
+    if (btn.dataset.photo === "convert") { convertAttached(); return; }
+    if (btn.dataset.photo === "tn") {
+        const files = layerPhotos(selected.key, data[selected.key].byId.get(selected.id).properties);
+        openThenNow(LAYERS[selected.key].photoFolder, files[Number(btn.dataset.i)]);
+        return;
+    }
     const p = data[selected.key].byId.get(selected.id).properties;
-    const photos = photosOf(p);
+    const photos = layerPhotos(selected.key, p);
     const i = Number(btn.dataset.i);
     let star = p.Photo && photos.includes(p.Photo) ? p.Photo : photos[0];
     if (btn.dataset.photo === "star") star = photos[i];
-    if (btn.dataset.photo === "up" && i > 0) [photos[i - 1], photos[i]] = [photos[i], photos[i - 1]];
-    if (btn.dataset.photo === "down" && i < photos.length - 1) [photos[i + 1], photos[i]] = [photos[i], photos[i + 1]];
+    if (btn.dataset.photo === "eye") {   // Hidden on the website, or shown again (a landmark's)
+        const hidden = hiddenOf(p), file = photos[i];
+        setHidden(p, hidden.includes(file) ? hidden.filter(x => x !== file) : hidden.concat(file));
+    }
     if (btn.dataset.photo === "remove") photos.splice(i, 1);
     setPhotos(photos, star);
 });
 
+// ---------- A landmark's cameras ----------
+// A landmark lists the photo locations (cameras) whose photos it shows
+// (Cameras: their ids). Their photos are put in its own photo list, which
+// stays the one the website shows, in the order you give it: ticking a camera
+// adds its photos at the end; a camera's new photos are added to its
+// landmarks when you finish with the camera (which then offers to go to the
+// landmark to put them in order); photos taken off a camera are offered for
+// taking off its landmarks. In a landmark's list, 📷 marks a camera's photo
+// (no ✕: it comes with the camera), and 👁 on any photo hides it on the
+// website and shows it again (HiddenPhotos: it keeps its place in the list).
+// The Cameras list: the likeliest first (sharing its photos, a name like
+// its, close by and pointing at it); pointing at one shows it on the map;
+// "Pick on map" lets a click on a camera tick or untick it.
+
+function listOf(v) {
+    return String(v == null ? "" : v).split(",").map(s => s.trim()).filter(Boolean);
+}
+function landmarkCameras(p) {
+    return listOf(p.Cameras).map(Number).filter(id => data.photospots && data.photospots.byId.has(id) && !data.photospots.removed.has(id));
+}
+function cameraPhotos(id) {
+    const f = data.photospots && data.photospots.byId.get(id);
+    return f && !data.photospots.removed.has(id) ? photoSpotPhotos(f.properties) : [];
+}
+function fromCameras(p) {
+    return new Set(landmarkCameras(p).flatMap(cameraPhotos));
+}
+function hiddenOf(p) {
+    return listOf(p.HiddenPhotos);
+}
+function setHidden(p, list) {
+    p.HiddenPhotos = list.length ? list.join(",") : null;
+}
+function pointLatLng(f) {
+    const c = f.geometry.coordinates[0];
+    return L.latLng(c[1], c[0]);
+}
+function setLandmarkPhotos(p, photos) {
+    p.Photos = photos.length ? photos.join(",") : null;
+    if (!p.Photo || !photos.includes(p.Photo)) p.Photo = photos[0] || null;
+}
+
+// The candidates for a landmark, likeliest first
+const STOP_WORDS = new Set(["from", "the", "with", "hampstead", "north", "south", "east", "west", "view", "front", "back", "side", "and", "now", "the"]);
+const words = t => new Set(String(t || "").toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !STOP_WORDS.has(w)));
+function cameraCandidates(f) {
+    const p = f.properties, here = pointLatLng(f);
+    const mine = new Set(layerPhotos("landmarks", p)), name = words(p.Name);
+    return data.photospots.features.filter(c => !data.photospots.removed.has(c.properties.id)).map(function (c) {
+        const q = c.properties, at = pointLatLng(c);
+        const dist = map.distance(here, at);
+        // Which way the landmark is from the camera, against which way it points
+        const dx = (here.lng - at.lng) * Math.cos(at.lat * Math.PI / 180), dy = here.lat - at.lat;
+        const bearing = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+        const off = Math.abs(((Number(q.Direction) || 0) - bearing + 540) % 360 - 180);
+        const shares = photoSpotPhotos(q).filter(x => mine.has(x)).length;
+        const named = [...words(q.Description)].filter(w => name.has(w)).length;
+        const score = shares * 10 + named * 4 + (dist < 100 ? 4 : dist < 250 ? 2 : dist < 600 ? 1 : 0) + (dist < 600 ? (off < 30 ? 3 : off < 60 ? 1 : 0) : 0);
+        return { id: q.id, label: q.Description || `Photo location ${q.id}`, dist: dist, off: off, shares: shares, score: score, at: at };
+    }).sort((a, b) => b.score - a.score || a.dist - b.dist);
+}
+
+let camerasShowAll = false;
+function camerasHtml(p) {
+    if (!data.photospots) return "";
+    const f = data.landmarks.byId.get(selected.id);
+    const linked = new Set(landmarkCameras(p));
+    const all = cameraCandidates(f);
+    const list = all.filter(c => linked.has(c.id)).concat(all.filter(c => !linked.has(c.id)));
+    const shown = camerasShowAll ? list : list.filter((c, i) => linked.has(c.id) || i < linked.size + 6);
+    const distText = d => d < 1000 ? Math.round(d) + " m" : (d / 1000).toFixed(1) + " km";
+    const rows = shown.map(function (c) {
+        const meta = [distText(c.dist), c.shares ? `shares ${c.shares} photo${c.shares > 1 ? "s" : ""}` : "", c.dist < 600 && c.off < 30 ? "points at it" : ""].filter(Boolean).join(" · ");
+        return `<label class="edit-cam${linked.has(c.id) ? " on" : ""}" data-cam="${c.id}"><input type="checkbox" data-camera="${c.id}"${linked.has(c.id) ? " checked" : ""}>` +
+            `<span class="edit-cam-name">${esc(c.label)}</span><span class="edit-cam-meta">${esc(meta)}</span></label>`;
+    }).join("");
+    const missing = [...fromCameras(p)].filter(x => !layerPhotos("landmarks", p).includes(x));
+    return `<div class="edit-cams">${rows || `<div class="edit-field-hint">No photo locations yet.</div>`}
+        <div class="edit-cams-buttons">
+            ${list.length > shown.length || camerasShowAll ? `<button type="button" data-cams="all">${camerasShowAll ? "Fewer" : `Show all ${list.length}`}</button>` : ""}
+            <button type="button" data-cams="pick" class="${cameraPicking ? "on" : ""}" title="Click cameras on the map to tick or untick them (Esc to stop)">${cameraPicking ? "Done picking" : "Pick on map"}</button>
+        </div>
+        ${missing.length ? `<div class="edit-cams-note">${missing.length} photo${missing.length > 1 ? "s" : ""} on its cameras ${missing.length > 1 ? "aren't" : "isn't"} in its photos: <button type="button" data-cams="add">Add ${missing.length > 1 ? "them" : "it"}</button></div>` : ""}
+    </div>`;
+}
+
+// Ticking or unticking a camera (or clicking one while picking)
+function toggleCamera(id, on) {
+    if (!selected || selected.key !== "landmarks") return;
+    const p = data.landmarks.byId.get(selected.id).properties;
+    let cams = listOf(p.Cameras).map(Number).filter(c => c !== id);
+    let photos = layerPhotos("landmarks", p);
+    if (on) {
+        cams.push(id);
+        photos = photos.concat(cameraPhotos(id).filter(x => !photos.includes(x)));
+    } else {
+        const others = new Set(cams.flatMap(cameraPhotos));
+        const only = cameraPhotos(id).filter(x => !others.has(x));
+        const onIt = only.filter(x => photos.includes(x));
+        if (onIt.length && confirm(`Also take this camera's ${onIt.length} photo${onIt.length > 1 ? "s" : ""} off ${LAYERS.landmarks.name(p)}?\n\nOK: take ${onIt.length > 1 ? "them" : "it"} off. Cancel: keep ${onIt.length > 1 ? "them" : "it"} as photos of its own.`)) {
+            photos = photos.filter(x => !onIt.includes(x));
+        }
+        setHidden(p, hiddenOf(p).filter(x => photos.includes(x)));
+    }
+    p.Cameras = cams.length ? cams.join(",") : null;
+    setLandmarkPhotos(p, photos);
+    changed("landmarks");
+    record(true);
+    renderForm();
+    refreshPanel();
+}
+
 form.addEventListener("change", function (e) {
-    if (!selected || e.target.dataset.photo !== "add" || !e.target.value) return;
+    if (e.target.dataset && e.target.dataset.camera) toggleCamera(Number(e.target.dataset.camera), e.target.checked);
+});
+form.addEventListener("click", function (e) {
+    const b = e.target.closest("[data-cams]");
+    if (!b || !selected || selected.key !== "landmarks") return;
+    e.preventDefault();
+    const p = data.landmarks.byId.get(selected.id).properties;
+    const act = b.dataset.cams;
+    if (act === "all") { camerasShowAll = !camerasShowAll; renderForm(); return; }
+    if (act === "pick") {
+        if (cameraPicking) endCameraPick();
+        else {
+            cameraPicking = true;
+            map.getContainer().classList.add("edit-picking-cameras");
+            clearHover();
+            setNote(isLayerShown("photospots") ? "Click cameras on the map to tick or untick them for this landmark. Done picking (or Esc) when finished."
+                : "Turn on Photos in the settings panel to see the cameras, then click them to tick or untick them.");
+        }
+        renderForm();
+        return;
+    }
+    const photos = layerPhotos("landmarks", p);
+    const missing = [...fromCameras(p)].filter(x => !photos.includes(x));
+    if (act === "add") setLandmarkPhotos(p, photos.concat(missing));
+    changed("landmarks");
+    record(true);
+    renderForm();
+    refreshPanel();
+});
+
+// Picking cameras on the map
+let cameraPicking = false;
+function endCameraPick() {
+    if (!cameraPicking) return;
+    cameraPicking = false;
+    map.getContainer().classList.remove("edit-picking-cameras");
+    clearHover();
+    setNote("");
+}
+
+// The links on the map while a landmark is being edited: a line to each of
+// its cameras; pointing at one in the list: it ringed, with a line to it
+const cameraLinks = L.layerGroup().addTo(map);
+const cameraHint = L.layerGroup().addTo(map);
+function clearCameraLinks() {
+    cameraLinks.clearLayers();
+    cameraHint.clearLayers();
+}
+function drawCameraLinks() {
+    cameraLinks.clearLayers();
+    if (!selected || selected.key !== "landmarks" || !data.photospots) return;
+    const f = data.landmarks.byId.get(selected.id);
+    landmarkCameras(f.properties).forEach(function (id) {
+        L.polyline([pointLatLng(f), pointLatLng(data.photospots.byId.get(id))], { color: "#00E25B", weight: 2, dashArray: "4 6", interactive: false }).addTo(cameraLinks);
+    });
+}
+form.addEventListener("mouseover", function (e) {
+    const row = e.target.closest("[data-cam]");
+    cameraHint.clearLayers();
+    if (!row || !selected || selected.key !== "landmarks") return;
+    const cam = data.photospots.byId.get(Number(row.dataset.cam));
+    if (!cam) return;
+    const here = pointLatLng(data.landmarks.byId.get(selected.id)), at = pointLatLng(cam);
+    L.polyline([here, at], { color: "#FF8F00", weight: 3, dashArray: "6 6", interactive: false }).addTo(cameraHint);
+    L.circleMarker(at, { radius: 22, color: "#FF8F00", weight: 3, fill: false, interactive: false, className: "edit-cam-ring" }).addTo(cameraHint);
+});
+form.addEventListener("mouseleave", () => cameraHint.clearLayers());
+
+// A camera let go: its landmarks get its new photos (at the end), and are
+// offered to lose the ones taken off it. Returns the offer to go to its
+// landmark to put the new ones in order (to run once it's let go), or null.
+function syncCamera(id, before) {
+    if (!data.landmarks || !before) return null;
+    const after = cameraPhotos(id);
+    const added = after.filter(x => !before.includes(x)), removed = before.filter(x => !after.includes(x));
+    if (!added.length && !removed.length) return null;
+    const linked = data.landmarks.features.filter(f => !data.landmarks.removed.has(f.properties.id) && landmarkCameras(f.properties).includes(id));
+    if (!linked.length) return null;
+    const gotNew = [], loseOld = [];
+    linked.forEach(function (f) {
+        const p = f.properties, photos = layerPhotos("landmarks", p);
+        const add = added.filter(x => !photos.includes(x));
+        if (add.length) { setLandmarkPhotos(p, photos.concat(add)); gotNew.push(f); }
+        const others = new Set(landmarkCameras(p).filter(c => c !== id).flatMap(cameraPhotos));
+        const lose = removed.filter(x => photos.includes(x) && !others.has(x));
+        if (lose.length) loseOld.push({ f: f, lose: lose });
+    });
+    const names = list => list.map(f => LAYERS.landmarks.name(f.properties)).join(", ");
+    if (loseOld.length) {
+        const n = new Set(loseOld.flatMap(x => x.lose)).size;
+        if (confirm(`You took ${n} photo${n > 1 ? "s" : ""} off this camera. Take ${n > 1 ? "them" : "it"} off ${names(loseOld.map(x => x.f))} too?\n\nOK: yes. Cancel: keep ${n > 1 ? "them" : "it"} there.`)) {
+            loseOld.forEach(function (x) {
+                const p = x.f.properties;
+                setLandmarkPhotos(p, layerPhotos("landmarks", p).filter(y => !x.lose.includes(y)));
+                setHidden(p, hiddenOf(p).filter(y => !x.lose.includes(y)));
+            });
+        }
+    }
+    if (gotNew.length || loseOld.length) { changed("landmarks"); redraw("landmarks"); }
+    if (!gotNew.length) return null;
+    return function () {
+        if (!confirm(`${added.length} new photo${added.length > 1 ? "s" : ""} from this camera ${added.length > 1 ? "were" : "was"} added to the end of ${names(gotNew)}'s photos.\n\nGo to ${LAYERS.landmarks.name(gotNew[0].properties)} now to put ${added.length > 1 ? "them" : "it"} in order?`)) return;
+        setActive("landmarks");
+        select("landmarks", gotNew[0].properties.id, true);   // Its photos panel opens with it
+    };
+}
+
+// ---------- Then & Now ----------
+// A photo's ◐ button opens its Then & Now pair (photopairs.js): two extra
+// photos of the same view, years apart, named after it with -Then and -Now,
+// in the same folder, and optionally a third between them (-Then2). Each
+// picture's year is its label (catalog pairYears: Photo details' Save keeps
+// them); Now's is this year when the pair is first saved. The dialog shows the pair as the website does (fading,
+// or with a slider: assets/gallery/compare.js), adds or replaces it (each
+// photo chosen is saved as a JPEG under its pair name), and makes a GIF of the
+// fade to download (gifmaker.js), at the size and timing chosen. The pair
+// shows on the website once it's built (its copies made).
+const TN_KEY = "hampsteadHistory.edit.thenNow";   // The GIF and timing settings last used
+
+function filePair(folder, file) {
+    const pair = pairFor(file, photoFiles[folder] || []);
+    if (pair) pair.then2 = pair.more.length ? pair.more[0].file : null;
+    return pair;
+}
+const TN_WHICH = ["then", "then2", "now"];
+const TN_TAG = { then: "Then", then2: "Then2", now: "Now" };
+
+let tn = null;   // The open dialog
+
+function tnSettings() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(TN_KEY)) || {}; } catch (err) { saved = {}; }
+    return Object.assign({ hold: DEFAULT_TIMING.hold, fade: DEFAULT_TIMING.fade, width: 800, fps: 5, dither: false, mode: "fade" }, saved);
+}
+function saveTnSettings() {
+    try { localStorage.setItem(TN_KEY, JSON.stringify(tn.settings)); } catch (err) { /* Not kept */ }
+}
+
+function openThenNow(folder, file) {
+    if (tn || !file) return;
+    const settings = tnSettings();
+    const el = document.createElement("div");
+    el.className = "edit-sorter edit-tn";
+    el.innerHTML = `
+        <div class="edit-sorter-bar">
+            <b class="edit-sorter-title">Then &amp; Now · ${esc(file.split("/").pop())}</b>
+            <span class="edit-tn-modes">
+                ${COMPARE_MODES.map(m => `<button type="button" class="edit-tn-mode" data-tn="mode" data-mode="${m}" title="${COMPARE_TITLES[m]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${COMPARE_ICONS[m]}"/></svg></button>`).join("")}
+            </span>
+            <span class="edit-sorter-hint"></span>
+            <button type="button" class="edit-sorter-done" data-tn="close">Close</button>
+        </div>
+        <div class="edit-tn-body">
+            <div class="edit-tn-view"><p class="edit-tn-empty"></p></div>
+            <div class="edit-tn-side">
+                <section>
+                    <h3>The pair</h3>
+                    <p class="edit-tn-note">The same view years apart, the same size and lined up (as for a GIF). Saved beside the photo as
+                        <code>${esc(pairNames(file).then.split("/").pop())}</code>, <code>${esc(pairNames(file).then2.split("/").pop())}</code> (optional) and <code>${esc(pairNames(file).now.split("/").pop())}</code>
+                        (as JPEGs; a Then with either of the others is enough). A chosen file whose name ends in a year keeps it
+                        (<code>…-Then-1889.jpg</code>), and that's its label. They don't show in the gallery themselves.</p>
+                    <div class="edit-tn-pick"><span>Then</span><b data-name="then"></b><button type="button" data-tn="choose" data-which="then">Choose…</button></div>
+                    <div class="edit-tn-pick"><span>Then2</span><b data-name="then2"></b><button type="button" data-tn="choose" data-which="then2">Choose…</button>
+                        <button type="button" data-tn="drop2" title="No Then2: takes it out of this Then &amp; Now (deletes its file)">Remove</button></div>
+                    <div class="edit-tn-pick"><span>Now</span><b data-name="now"></b><button type="button" data-tn="choose" data-which="now">Choose…</button></div>
+                    <p class="edit-tn-warn" hidden></p>
+                    <div class="edit-tn-row"><button type="button" class="edit-tn-primary" data-tn="save" hidden>Save the pair</button>
+                        <button type="button" data-tn="revert" hidden>Undo choices</button>
+                        <button type="button" class="edit-tn-primary" data-tn="jpeg" hidden title="Make JPEGs of the pair's other files under the pair's names, and delete those files from the website folder">Save as JPEG</button></div>
+                </section>
+                <section>
+                    <h3>Years</h3>
+                    <div class="edit-tn-years">
+                        <label>Then <input name="year-Then" maxlength="20"></label>
+                        <label class="edit-tn-year2">Then2 <input name="year-Then2" maxlength="20"></label>
+                        <label>Now <input name="year-Now" maxlength="20"></label>
+                    </div>
+                    <p class="edit-tn-note edit-tn-years-note"></p>
+                </section>
+                <section>
+                    <h3>Timing</h3>
+                    <label>Hold each <input type="number" name="hold" min="0.2" max="20" step="0.1" value="${settings.hold}"> seconds</label>
+                    <label>Fade over <input type="number" name="fade" min="0.2" max="20" step="0.1" value="${settings.fade}"> seconds</label>
+                    <p class="edit-tn-note">For the preview and the GIF. The website uses ${DEFAULT_TIMING.hold} and ${DEFAULT_TIMING.fade} seconds.</p>
+                </section>
+                <section>
+                    <h3>GIF</h3>
+                    <label>Width <select name="width">${[480, 640, 800, 1080, 1280, 0].map(w => `<option value="${w}"${w === settings.width ? " selected" : ""}>${w ? w + " px" : "Full size"}</option>`).join("")}</select></label>
+                    <label>Frames a second <select name="fps">${[4, 5, 8, 10].map(f => `<option value="${f}"${f === settings.fps ? " selected" : ""}>${f}</option>`).join("")}</select></label>
+                    <label class="edit-tn-check"><input type="checkbox" name="dither"${settings.dither ? " checked" : ""}> Smoother fades (bigger file)</label>
+                    <div class="edit-tn-row"><button type="button" class="edit-tn-primary" data-tn="gif">Make GIF</button></div>
+                    <p class="edit-tn-gif-status"></p>
+                </section>
+            </div>
+        </div>`;
+    document.body.appendChild(el);
+    tn = { el: el, folder: folder, file: file, settings: settings, view: null, chosen: {}, urls: [], busy: false, years: catalogPairYears(file) };
+    // A new Then & Now: Now is this year (stored when the pair is saved)
+    if (!filePair(folder, file) && !PAIR_TAGS.some(k => tn.years[k])) tn.years.Now = String(new Date().getFullYear());
+    PAIR_TAGS.forEach(k => { el.querySelector(`[name="year-${k}"]`).value = tn.years[k] || ""; });
+    el.addEventListener("click", tnClick);
+    el.addEventListener("change", tnChange);
+    el.addEventListener("input", tnChange);
+    el.addEventListener("keydown", function (e) {
+        e.stopPropagation();   // Not the editor's own keys (Delete, Undo...)
+        if (e.key === "Escape" && !e.defaultPrevented) closeThenNow();
+    });
+    tnRefresh();
+    el.querySelector('[data-tn="close"]').focus();
+}
+
+function closeThenNow() {
+    if (!tn) return;
+    if (tn.busy) return;   // Saving or making a GIF: wait for it
+    if (tn.view) tn.view.destroy();
+    tn.urls.forEach(u => URL.revokeObjectURL(u));
+    tn.el.remove();
+    tn = null;
+    if (sorter) { sorterLabels(); sorterAddList(); }   // Its ◐ buttons and Convert, after a pair was saved
+}
+
+// What to show: the chosen photos (not saved yet), else the saved pair
+async function tnRefresh() {
+    const { folder, file } = tn;
+    const pair = filePair(folder, file);
+    const names = {};
+    TN_WHICH.forEach(w => { names[w] = tn.chosen[w] ? tn.chosen[w].name : pair && pair[w] ? pair[w].split("/").pop() : ""; });
+    TN_WHICH.forEach(w => { tn.el.querySelector(`[data-name="${w}"]`).textContent = names[w] ? names[w] + (tn.chosen[w] ? " (not saved yet)" : "") : (w === "then2" ? "none (optional)" : "none yet"); });
+    tn.el.querySelector('[data-tn="drop2"]').hidden = !names.then2;
+    const pending = Boolean(tn.chosen.then || tn.chosen.then2 || tn.chosen.now);
+    // A Then and one more (Then2 or Now)
+    tn.el.querySelector('[data-tn="save"]').hidden = !(pending && names.then && (names.then2 || names.now));
+    tn.el.querySelector('[data-tn="revert"]').hidden = !pending;
+    // A saved pair that isn't all JPEG (a PNG put in the folder by hand, say)
+    const notJpeg = pair && !pending && photosDir ? TN_WHICH.filter(w => pair[w] && !/\.jpe?g$/i.test(pair[w])) : [];
+    const jpeg = tn.el.querySelector('[data-tn="jpeg"]');
+    jpeg.hidden = !notJpeg.length;
+    jpeg.textContent = notJpeg.length > 1 ? "Save them as JPEG" : `Save ${TN_TAG[notJpeg[0]] || ""} as JPEG`;
+    // The years: what each label will say
+    const photoYear = photoDetails(file).year;
+    tn.inNames = {};
+    TN_WHICH.forEach(w => { const y = yearInName(names[w]); if (y) tn.inNames[TN_TAG[w]] = y; });
+    tn.el.querySelector('[name="year-Then"]').placeholder = tn.inNames.Then || photoYear || "Then";
+    tn.el.querySelector('[name="year-Then2"]').placeholder = tn.inNames.Then2 || "Then2";
+    tn.el.querySelector('[name="year-Now"]').placeholder = tn.inNames.Now || "Now";
+    tn.el.querySelector(".edit-tn-year2").hidden = !names.then2;
+    tn.el.querySelector(".edit-tn-years-note").textContent = "The pictures' labels. A blank one uses the year its file's name ends in" +
+        (photoYear ? `, and a blank Then otherwise the photo's own year (${photoYear}). ` : ", and a blank Then otherwise the photo's own year (it has none yet). ") +
+        "With no year anywhere, they're Then, Then2 and Now. Kept with the photo details (the editor's Save).";
+    tn.el.querySelectorAll('[data-tn="choose"]').forEach(b => { b.disabled = !photosDir; b.title = photosDir ? "" : "Choose the website's top folder first (Use folder…)"; });
+
+    // The pictures: chosen files, the folder's files, or the website's copies
+    const src = {};
+    for (const w of TN_WHICH) {
+        if (tn.chosen[w]) src[w] = tnUrl(tn.chosen[w]);
+        else if (pair && pair[w]) src[w] = await tnPairUrl(folder, pair[w]);
+    }
+    if (!tn) return;
+    const view = tn.el.querySelector(".edit-tn-view");
+    const empty = view.querySelector(".edit-tn-empty");
+    if (tn.view) { tn.view.destroy(); tn.view = null; }
+    const ready = src.then && src.now;
+    empty.hidden = Boolean(ready);
+    empty.textContent = ready ? "" : (photosDir ? "Choose a Then photo and a Now photo for this one (right)." :
+        "This photo has no pair yet. To add one, choose the website's top folder first (Use folder… in the editor).");
+    tn.el.querySelectorAll(".edit-tn-mode").forEach(b => { b.disabled = !ready; });
+    tn.el.querySelector('[data-tn="gif"]').disabled = !ready;
+    if (!ready) return;
+    const which = TN_WHICH.filter(w => src[w]);
+    const sizes = await Promise.all(which.map(w => imageSize(src[w])));
+    if (!tn) return;
+    const warn = tn.el.querySelector(".edit-tn-warn");
+    const shape = s => s ? s.w / s.h : 0;
+    const differ = sizes[0] && sizes.some(s => s && Math.abs(shape(s) - shape(sizes[0])) > 0.01);
+    warn.hidden = !differ;
+    if (differ) warn.textContent = `They aren't all the same shape (${which.map((w, i) => `${TN_TAG[w]} ${sizes[i] ? sizes[i].w + "×" + sizes[i].h : "?"}`).join(", ")}): ` +
+        "the others are stretched to Then's shape. Crop them to the same size for a clean fade.";
+    const frames = which.map(w => ({ src: src[w], label: pairLabelOf(pairYearsOf(tn.years, tn.inNames), photoYear, TN_TAG[w]) }));
+    tn.view = mountCompare(view, { frames: frames, then: src.then, now: src.now, width: sizes[0] && sizes[0].w, height: sizes[0] && sizes[0].h,
+        mode: tn.settings.mode, hold: tn.settings.hold, fade: tn.settings.fade });
+    tnMarkModes();
+}
+
+function tnUrl(blob) {
+    const u = URL.createObjectURL(blob);
+    tn.urls.push(u);
+    return u;
+}
+
+// A saved pair photo: the folder's file (a good-sized copy of it), else the website's
+async function tnPairUrl(folder, name) {
+    if (photosDir) {
+        const url = await photoThumb(folder, name, 1800);
+        if (url) return url;
+    }
+    const u = layerPhotoUrlsFor(folder, name);
+    return u.screen;
+}
+
+function layerPhotoUrlsFor(folder, file) {
+    const key = Object.keys(LAYERS).find(k => LAYERS[k].photoFolder === folder);
+    return key ? layerPhotoUrls(key, file) : { screen: "", original: "" };
+}
+
+function imageSize(url) {
+    return new Promise(function (resolve) {
+        const img = new Image();
+        img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+        img.onerror = () => resolve(null);
+        img.src = url;
+    });
+}
+
+function tnMarkModes() {
+    tn.el.querySelectorAll(".edit-tn-mode").forEach(b => b.classList.toggle("on", Boolean(tn.view && tn.view.mode === b.dataset.mode)));
+    const m = tn.view && tn.view.mode;
+    tn.el.querySelector(".edit-sorter-hint").textContent = m === "fade" ? "Click the picture to pause (the GIF is this one)" :
+        m === "vertical" || m === "horizontal" ? "Drag across the picture to move the slider" : "";
+}
+
+async function tnClick(e) {
+    const btn = e.target.closest("[data-tn]");
+    if (!btn || !tn || btn.disabled) return;
+    const act = btn.dataset.tn;
+    if (act === "close") closeThenNow();
+    if (act === "mode" && tn.view) {
+        tn.view.setMode(btn.dataset.mode);
+        tn.settings.mode = btn.dataset.mode;
+        saveTnSettings();
+        tnMarkModes();
+    }
+    if (act === "choose") {
+        try {
+            let dir;
+            try { dir = photosDir ? await photoDir(tn.folder) : undefined; } catch (err) { dir = undefined; }
+            const handles = await openPhotoPicker({
+                id: "hampsteadHistoryPhotos",
+                types: [{ description: "Photos", accept: { "image/*": [".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".gif"] } }]
+            }, dir);
+            if (handles) {
+                tn.chosen[btn.dataset.which] = await handles[0].getFile();
+                tnRefresh();
+            }
+        } catch (err) { /* Couldn't read it */ }
+    }
+    if (act === "revert") { tn.chosen = {}; tnRefresh(); }
+    if (act === "drop2") tnDropThen2();
+    if (act === "save") tnSave();
+    if (act === "jpeg") tnToJpeg();
+    if (act === "gif") tnGif();
+}
+
+function tnChange(e) {
+    if (!tn) return;
+    const t = e.target;
+    if (t.name === "hold" || t.name === "fade") {
+        const v = Number(t.value);
+        if (!(v > 0)) return;
+        tn.settings[t.name] = v;
+        if (tn.view && e.type === "change") tn.view.setTiming({ hold: tn.settings.hold, fade: tn.settings.fade });
+    }
+    if (t.name && t.name.startsWith("year-")) {
+        tn.years[t.name.slice(5)] = t.value.trim();
+        if (e.type === "change") {
+            // Stored once there's a pair (a new one's are stored when it's saved)
+            if (filePair(tn.folder, tn.file)) setCatalogPairYears(tn.file, tn.years);
+            tnRefresh();
+        }
+        return;
+    }
+    if (t.name === "width" || t.name === "fps") tn.settings[t.name] = Number(t.value);
+    if (t.name === "dither") tn.settings.dither = t.checked;
+    saveTnSettings();
+}
+
+// The chosen photos, saved beside the photo under their pair names (as JPEGs)
+async function tnSave() {
+    const { folder, file } = tn;
+    const old = filePair(folder, file);
+    // A year in a chosen file's name goes in its new name (else the one replaced keeps its year)
+    const years = {};
+    TN_WHICH.forEach(w => { years[w] = tn.chosen[w] ? yearInName(tn.chosen[w].name) || (old && old.years[TN_TAG[w]]) || "" : ""; });
+    const names = pairNames(file, years);
+    const parts = file.split("/");
+    tn.busy = true;
+    const status = tn.el.querySelector(".edit-tn-warn");
+    try {
+        let dir = await photoDir(folder);
+        for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
+        for (const w of TN_WHICH) {
+            const chosen = tn.chosen[w];
+            if (!chosen) continue;
+            const target = names[w].split("/").pop();
+            const blob = /^image\/jpeg$/i.test(chosen.type) ? chosen : await toJpeg(chosen);
+            const out = await (await dir.getFileHandle(target, { create: true })).createWritable();
+            await out.write(blob);
+            await out.close();
+            // A pair photo saved before under another name (e.g. a PNG): this one replaces it
+            if (old && old[w] && old[w].split("/").pop() !== target) await dir.removeEntry(old[w].split("/").pop()).catch(() => {});
+        }
+        tn.chosen = {};
+        // A new pair: Now's year is this year (unless set), and the years are kept
+        if (!old) {
+            if (!tn.years.Now && !years.now) tn.years.Now = String(new Date().getFullYear());
+            setCatalogPairYears(file, tn.years);
+            tn.el.querySelector('[name="year-Now"]').value = tn.years.Now;
+        }
+        await loadPhotoFiles();
+        if (selected) renderForm();
+        setNote(`Saved the Then & Now pair for ${file.split("/").pop()}. It shows on the website once it's built.`);
+    } catch (err) {
+        console.error(err);
+        status.hidden = false;
+        status.textContent = `Couldn't save the pair: ${err.message}`;
+    }
+    tn.busy = false;
+    if (tn) tnRefresh();
+}
+
+// No Then2: a chosen one forgotten, a saved one's file deleted (after asking)
+async function tnDropThen2() {
+    if (tn.chosen.then2) { delete tn.chosen.then2; tnRefresh(); return; }
+    const pair = filePair(tn.folder, tn.file);
+    if (!pair || !pair.then2) return;
+    const name = pair.then2.split("/").pop();
+    if (!confirm(`Take Then2 out of this Then & Now?\n\nThis deletes ${name} from the website folder.`)) return;
+    try {
+        let dir = await photoDir(tn.folder);
+        for (const part of pair.then2.split("/").slice(0, -1)) dir = await dir.getDirectoryHandle(part);
+        await dir.removeEntry(name);
+        if (tn.years.Then2) { delete tn.years.Then2; tn.el.querySelector('[name="year-Then2"]').value = ""; setCatalogPairYears(tn.file, tn.years); }
+        await loadPhotoFiles();
+        setNote(`Deleted ${name}.`);
+    } catch (err) {
+        setNote(`Couldn't delete ${name}: ${err.message}`, true);
+    }
+    if (tn) tnRefresh();
+}
+
+// The saved pair's non-JPEG files, saved again as JPEGs under the pair's names
+// (tnSave deletes the old files)
+async function tnToJpeg() {
+    const pair = filePair(tn.folder, tn.file);
+    if (!pair) return;
+    try {
+        for (const w of TN_WHICH) {
+            if (pair[w] && !/\.jpe?g$/i.test(pair[w])) tn.chosen[w] = await (await photoFileHandle(tn.folder, pair[w])).getFile();
+        }
+    } catch (err) {
+        tn.chosen = {};
+        setNote(`Couldn't read the pair's files: ${err.message}`, true);
+        return;
+    }
+    await tnSave();
+}
+
+async function toJpeg(file) {
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY));
+    canvas.width = canvas.height = 0;
+    if (!blob) throw new Error("too big for the browser to convert");
+    return blob;
+}
+
+// The GIF: from the full-size photos (the folder's, or the website's originals)
+async function tnGif() {
+    const { folder, file, settings } = tn;
+    const status = tn.el.querySelector(".edit-tn-gif-status");
+    const button = tn.el.querySelector('[data-tn="gif"]');
+    const pair = filePair(folder, file);
+    tn.busy = true;
+    button.disabled = true;
+    status.textContent = "Reading the photos…";
+    try {
+        const sources = {};
+        for (const w of TN_WHICH) {
+            if (tn.chosen[w]) sources[w] = tn.chosen[w];
+            else if (!pair || !pair[w]) continue;   // No Then2
+            else if (photosDir) sources[w] = await (await photoFileHandle(folder, pair[w])).getFile();
+            else sources[w] = await (await fetch(layerPhotoUrlsFor(folder, pair[w]).original)).blob();
+        }
+        const bitmaps = [];
+        for (const w of TN_WHICH) if (sources[w]) bitmaps.push(await createImageBitmap(sources[w]));
+        const thenBitmap = bitmaps[0];
+        const width = settings.width && settings.width < thenBitmap.width ? settings.width : thenBitmap.width;
+        const height = Math.round(width * thenBitmap.height / thenBitmap.width);
+        const pixels = function (bitmap) {
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.imageSmoothingQuality = "high";
+            ctx.drawImage(bitmap, 0, 0, width, height);
+            return ctx.getImageData(0, 0, width, height);
+        };
+        const images = bitmaps.map(pixels);
+        bitmaps.forEach(b => b.close());
+        const blob = await makeFadeGif(images, {
+            width: width, height: height, hold: settings.hold, fade: settings.fade, fps: settings.fps, dither: settings.dither,
+            onProgress: f => { status.textContent = `Making the GIF… ${Math.round(f * 100)}%`; }
+        });
+        if (!tn) return;
+        const name = file.split("/").pop().replace(/\.[^.]+$/, "") + "-ThenAndNow.gif";
+        const url = tnUrl(blob);
+        status.innerHTML = `${width}×${height}, ${(blob.size / 1e6).toFixed(1)} MB. <a href="${url}" download="${esc(name)}">Download ${esc(name)}</a>` +
+            (blob.size > 8e6 ? `<br><span class="edit-tn-warn-inline">Large for Facebook: try a smaller width or fewer frames a second.</span>` : "");
+        status.querySelector("a").click();
+    } catch (err) {
+        console.error(err);
+        status.textContent = `Couldn't make the GIF: ${err.message}`;
+    }
+    tn.busy = false;
+    if (tn) button.disabled = false;
+}
+
+// ---------- Photos panel ----------
+// While a feature with photos is being edited, its photos sit in a panel down
+// the right-hand side of the map (as the gallery docks there), in a grid as
+// large as the Size slider says, to drag into order (left to right, then
+// down). The star picks the tooltip's photo; ◐ its Then & Now; ✕ takes one off
+// (the file stays) or, on a landmark, 👁 hides a camera's photo; the bar adds
+// more (from the folder's list, or Browse…, which copies in photos from
+// elsewhere); a click on a photo shows it as large as the page allows (arrow
+// keys for the next one, Esc back). Every change counts at once, as in the
+// form's photo list (they follow each other); Undo takes it back. Its left edge
+// drags to make it wider or narrower (remembered).
+const SORTER_SIZE_KEY = "hampsteadHistory.edit.sorterSize";
+const DOCK_WIDTH_KEY = "hampsteadHistory.edit.photoDockWidth";
+const DOCK_FLOAT_KEY = "hampsteadHistory.edit.photoDockFloat";   // "1": over the whole page instead
+const DOCK_ICONS = {   // As the gallery's (assets/gallery/gallery.js)
+    dock: "M3 4h18v16H3zm2 2v12h8V6zm10 0v12h4V6z",
+    float: "M19 7h-8v6h8zm2-4H3a2 2 0 0 0-2 2v14c0 1.1.9 1.98 2 1.98h18c1.1 0 2-.88 2-1.98V5a2 2 0 0 0-2-2zm0 16.01H3V4.98h18z"
+};
+let sorter = null;
+
+function dockWidth(px) {
+    const w = Math.round(Math.max(260, Math.min(px, window.innerWidth - 480)));
+    document.documentElement.style.setProperty("--gallery-dock", w + "px");
+    return w;
+}
+
+// Opened, refreshed or closed to suit what's being edited (after the form is drawn)
+function syncPhotoDock() {
+    const key = selected && selected.key;
+    if (!key || !LAYERS[key].photoFolder || !data[key] || !data[key].byId.get(selected.id)) { closePhotoDock(); return; }
+    const p = data[key].byId.get(selected.id).properties;
+    if (sorter && (sorter.key !== key || sorter.id !== selected.id)) closePhotoDock();
+    if (!sorter) { openPhotoDock(); return; }
+    if (sorter.drag) return;
+    sorter.el.querySelector(".edit-sorter-title").textContent = LAYERS[key].name(p) || "Photos";
+    const photos = layerPhotos(key, p);
+    sorter.star = p.Photo && photos.includes(p.Photo) ? p.Photo : photos[0];
+    if (sorterOrder().join("\n") !== photos.join("\n")) {   // Changed in the form (or Undo): its tiles again
+        sorter.grid.innerHTML = photos.map(file => sorterTileHtml(key, LAYERS[key].photoFolder, file)).join("");
+        fillLocalPhotos(sorter.el);
+    }
+    sorterLabels();
+    sorterAddList();
+}
+
+function openPhotoDock() {
+    const { key, id } = selected;
+    const folder = LAYERS[key].photoFolder;
+    const p = data[key].byId.get(id).properties;
+    const photos = layerPhotos(key, p);
+    let size = Number(localStorage.getItem(SORTER_SIZE_KEY)) || 200;
+    const el = document.createElement("div");
+    el.className = "edit-sorter edit-photo-dock";
+    el.innerHTML = `
+        <div class="edit-dock-resize" title="Drag to make the panel wider or narrower"></div>
+        <div class="edit-sorter-bar">
+            <b class="edit-sorter-title">${esc(LAYERS[key].name(p) || "Photos")}</b>
+            <button type="button" class="edit-dock-toggle" data-sorter="place"></button>
+            <label class="edit-sorter-size" title="Photo size">Size <input type="range" min="120" max="560" step="20" value="${size}"></label>
+            <span class="edit-sorter-add">
+                <select data-sorter-add></select>
+                ${"showOpenFilePicker" in window ? `<button type="button" data-sorter="browse"${photosDir ? "" : ` disabled title="Choose the website's top folder first (Use folder…)"`}>Browse…</button>` : ""}
+            </span>
+            <button type="button" data-sorter="convert" hidden title="Make a JPEG of each PNG here (the photos and their Then &amp; Now pairs), delete the PNGs from the website folder, and use the JPEGs instead"></button>
+            <span class="edit-sorter-hint">Drag to reorder · ☆ tooltip photo · ◐ Then &amp; Now · ✕ take off · click to see larger</span>
+        </div>
+        <div class="edit-sorter-grid">${photos.map(file => sorterTileHtml(key, folder, file)).join("")}</div>
+        <p class="edit-sorter-empty" hidden>No photos yet: add some from the list or Browse… above.</p>
+        <div class="edit-sorter-view" hidden><img alt=""><div class="edit-sorter-view-name"></div></div>`;
+    document.body.appendChild(el);
+    sorter = {
+        el: el, key: key, id: id,
+        star: p.Photo && photos.includes(p.Photo) ? p.Photo : photos[0],
+        grid: el.querySelector(".edit-sorter-grid"),
+        view: el.querySelector(".edit-sorter-view"),
+        viewing: -1, drag: null
+    };
+    el.style.setProperty("--tile", size + "px");
+    el.querySelector(".edit-sorter-size input").addEventListener("input", function (e) {
+        size = Number(e.target.value);
+        el.style.setProperty("--tile", size + "px");
+        try { localStorage.setItem(SORTER_SIZE_KEY, String(size)); } catch (err) { /* Not kept */ }
+    });
+    el.addEventListener("click", sorterClick);
+    el.querySelector("[data-sorter-add]").addEventListener("change", function (e) {
+        if (e.target.value) sorterAdd([e.target.value]);
+    });
+    // Its width: dragged by its left edge
+    dockWidth(Number(localStorage.getItem(DOCK_WIDTH_KEY)) || 440);
+    const handle = el.querySelector(".edit-dock-resize");
+    handle.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        handle.setPointerCapture(e.pointerId);
+        const move = ev => { dockWidth(window.innerWidth - ev.clientX); map.invalidateSize(); };
+        const up = function () {
+            handle.removeEventListener("pointermove", move);
+            handle.removeEventListener("pointerup", up);
+            const w = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--gallery-dock"), 10);
+            try { localStorage.setItem(DOCK_WIDTH_KEY, String(w)); } catch (err) { /* Not kept */ }
+        };
+        handle.addEventListener("pointermove", move);
+        handle.addEventListener("pointerup", up);
+    });
+    placePhotoDock();
+    sorter.grid.addEventListener("pointerdown", sorterDown);
+    sorter.grid.addEventListener("pointermove", sorterMove);
+    sorter.grid.addEventListener("pointerup", sorterUp);
+    sorter.grid.addEventListener("pointercancel", sorterUp);
+    sorterLabels();
+    sorterAddList();
+    fillLocalPhotos(el);
+}
+
+// Docked beside the map, or over the whole page (its button; remembered)
+function placePhotoDock() {
+    let float = false;
+    try { float = localStorage.getItem(DOCK_FLOAT_KEY) === "1"; } catch (err) { /* Docked */ }
+    sorter.el.classList.toggle("edit-photo-dock", !float);
+    sorter.el.classList.toggle("edit-photo-float", float);
+    document.body.classList.toggle("gallery-docked", !float);
+    document.body.classList.toggle("edit-photos-docked", !float);
+    if (float) document.documentElement.style.setProperty("--gallery-dock", "0px");
+    else dockWidth(Number(localStorage.getItem(DOCK_WIDTH_KEY)) || 440);
+    const btn = sorter.el.querySelector(".edit-dock-toggle");
+    btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${float ? DOCK_ICONS.dock : DOCK_ICONS.float}"/></svg>`;
+    btn.title = float ? "Dock beside the map" : "Float over the page";
+    btn.setAttribute("aria-label", btn.title);
+    map.invalidateSize();
+}
+
+function closePhotoDock() {
+    if (!sorter) return;
+    sorter.el.remove();
+    sorter = null;
+    document.body.classList.remove("gallery-docked", "edit-photos-docked");
+    document.documentElement.style.setProperty("--gallery-dock", "0px");
+    map.invalidateSize();
+}
+
+// The panel's order and star, for the feature (the form follows)
+function sorterCommit() {
+    if (!sorter || !selected || selected.key !== sorter.key || selected.id !== sorter.id) return;
+    const p = data[sorter.key].byId.get(sorter.id).properties;
+    const before = layerPhotos(sorter.key, p);
+    const oldStar = p.Photo && before.includes(p.Photo) ? p.Photo : before[0];
+    const after = sorterOrder();
+    if (after.join("\n") === before.join("\n") && sorter.star === oldStar) return;
+    setPhotos(after, sorter.star);
+}
+
+// A tile's picture: the photo, or its Then & Now fading through its pictures
+// as on the site (markers.css .pair-fade); redrawn when that changes
+function sorterPicture(tile, folder, file, pair) {
+    const seq = pair ? [pair.then].concat(pair.more.map(m => m.file), pair.now ? [pair.now] : []) : [file];
+    const sig = seq.join("|");
+    if (tile.dataset.pics === sig) return;
+    tile.dataset.pics = sig;
+    const img = (f, cls) => `<img ${photoSrc(sorter.key, f, 800, "screen")}${cls ? ` class="${cls}"` : ""} data-folder="${esc(folder)}" data-file="${esc(f)}" alt="" draggable="false">`;
+    tile.querySelector(".edit-sorter-pic").innerHTML = !pair ? img(file)
+        : `<span class="pair-fade${seq.length > 2 ? " pair-fade-3" : ""}">${img(seq[seq.length - 1])}` +
+          (seq.length > 2 ? img(seq[1], "pair-fade-then2") : "") + img(seq[0], "pair-fade-then") + "</span>";
+    fillLocalPhotos(tile);
+}
+
+function sorterTileHtml(key, folder, file) {
+    return `
+        <div class="edit-sorter-tile" data-file="${esc(file)}" data-pics="${esc(file)}">
+            <div class="edit-sorter-pic"><img ${photoSrc(key, file, 800, "screen")} data-folder="${esc(folder)}" data-file="${esc(file)}" alt="" draggable="false"></div>
+            <div class="edit-sorter-foot">
+                <span class="edit-sorter-num"></span>
+                <span class="edit-sorter-name" title="${esc(file)}">${esc(folder === "photos" ? photoTitle(file) : file.split("/").pop())}</span>
+                ${folder === "photos" ? `<button type="button" class="edit-sorter-info" data-sorter="info" title="Its title, year, source…">ⓘ</button>` : ""}
+                <button type="button" class="edit-sorter-tn" data-sorter="tn"></button>
+                <button type="button" class="edit-sorter-star" data-sorter="star"></button>
+                <button type="button" class="edit-sorter-remove" data-sorter="remove" title="Take this one off (the file stays in the folder)">✕</button>
+            </div>
+        </div>`;
+}
+
+// The bar's list: the folder's photos not shown here (pairs aren't photos of their own)
+function sorterAddList() {
+    const folder = LAYERS[sorter.key].photoFolder;
+    const order = sorterOrder();
+    const others = (photoFiles[folder] || []).filter(f => !order.includes(f) && !isPairPhoto(f));
+    sorter.el.querySelector("[data-sorter-add]").innerHTML =
+        `<option value="">${others.length ? "Add a photo…" : "No other photos in the folder"}</option>` + photoOptions(others);
+    sorter.el.querySelector(".edit-sorter-empty").hidden = order.length > 0;
+}
+
+// Convert: the PNGs here (and in their pairs) to JPEG (convertPngs renames them
+// in the features too, this one included)
+async function sorterConvert() {
+    const folder = LAYERS[sorter.key].photoFolder;
+    const pngs = pngsOf(folder, sorterOrder());
+    if (!pngs.length || !confirm(`Convert ${pngs.length} PNG${pngs.length > 1 ? "s" : ""} to JPEG?\n\n` +
+        `A high-quality JPEG is made of each in the same folder, the PNG${pngs.length > 1 ? "s are" : " is"} deleted from the website folder (keep your originals elsewhere), and every feature showing ${pngs.length > 1 ? "them" : "it"} uses the JPEG instead (unsaved changes until you Save).`)) return;
+    await convertPngs(folder, pngs);
+    if (!sorter) return;
+    renderForm();   // The panel follows (syncPhotoDock)
+}
+
+// Photos added at the end (PNGs offered for converting first, as in the form)
+async function sorterAdd(files) {
+    const folder = LAYERS[sorter.key].photoFolder;
+    let names = files.filter(f => !sorterOrder().includes(f));
+    names = await offerConversion(folder, names, sorterOrder());
+    if (!sorter) return;
+    const order = sorterOrder();
+    names = names.filter(f => !order.includes(f));
+    if (!names.length) { sorterAddList(); return; }
+    if (!sorter.star) sorter.star = names[0];
+    const grid = sorter.grid;
+    names.forEach(function (file) {
+        grid.insertAdjacentHTML("beforeend", sorterTileHtml(sorter.key, folder, file));
+    });
+    sorterLabels();             // A Then & Now's fade
+    fillLocalPhotos(grid);      // Photos not on the site yet: the editor's own copies
+    sorterCommit();
+    const last = grid.lastElementChild;
+    if (last) last.scrollIntoView({ block: "nearest" });
+}
+
+function sorterOrder() {
+    return [...sorter.grid.querySelectorAll(".edit-sorter-tile")].map(t => t.dataset.file);
+}
+
+// Their numbers, stars, Then & Now buttons and (a landmark's camera photos) eyes,
+// and the Convert button
+function sorterLabels() {
+    const folder = LAYERS[sorter.key].photoFolder;
+    const convert = sorter.el.querySelector('[data-sorter="convert"]');
+    const pngs = photosDir ? pngsOf(folder, sorterOrder()) : [];
+    convert.hidden = !pngs.length;
+    convert.textContent = convertLabel(pngs.length);
+    const p = data[sorter.key].byId.get(sorter.id).properties;
+    const landmark = sorter.key === "landmarks";
+    const cams = landmark ? fromCameras(p) : new Set();
+    const hidden = landmark ? hiddenOf(p) : [];
+    sorter.grid.querySelectorAll(".edit-sorter-tile").forEach(function (tile, i) {
+        const file = tile.dataset.file;
+        const pair = filePair(folder, file);
+        sorterPicture(tile, folder, file, pair);
+        const tnButton = tile.querySelector(".edit-sorter-tn");
+        tnButton.textContent = "◐";
+        tnButton.classList.toggle("on", Boolean(pair));
+        tnButton.title = pair ? "Then & Now: this photo has a pair (see it, replace it, make a GIF)" : "Then & Now: add a pair of photos for this one";
+        const on = file === sorter.star;
+        if (folder === "photos") tile.querySelector(".edit-sorter-name").textContent = photoTitle(file);
+        tile.querySelector(".edit-sorter-num").textContent = (cams.has(file) ? "📷 " : "") + (i + 1);
+        const star = tile.querySelector(".edit-sorter-star");
+        star.textContent = on ? "★" : "☆";
+        star.classList.toggle("on", on);
+        star.title = on ? "Shown in the tooltip" : "Show this one in the tooltip";
+        // A landmark: every photo can be hidden on the site; a camera's can't be taken off
+        const remove = tile.querySelector(".edit-sorter-remove");
+        let eye = tile.querySelector(".edit-sorter-eye");
+        if (landmark && !eye) {
+            remove.insertAdjacentHTML("beforebegin", `<button type="button" class="edit-sorter-eye" data-sorter="eye"></button>`);
+            eye = tile.querySelector(".edit-sorter-eye");
+        }
+        if (eye) {
+            const off = hidden.includes(file);
+            eye.textContent = "👁";
+            eye.classList.toggle("off", off);
+            eye.title = off ? "Hidden on the website: show it" : "Hide it on the website (it stays here)";
+            tile.classList.toggle("hidden-photo", off);
+        }
+        remove.hidden = cams.has(file);
+    });
+}
+
+function sorterClick(e) {
+    const btn = e.target.closest("[data-sorter]");
+    if (btn && btn.dataset.sorter === "place") {
+        const float = !sorter.el.classList.contains("edit-photo-float");
+        try { localStorage.setItem(DOCK_FLOAT_KEY, float ? "1" : "0"); } catch (err) { /* Just for now */ }
+        placePhotoDock();
+        return;
+    }
+    if (btn && btn.dataset.sorter === "tn") {
+        openThenNow(LAYERS[sorter.key].photoFolder, btn.closest(".edit-sorter-tile").dataset.file);
+        return;
+    }
+    if (btn && btn.dataset.sorter === "convert") { sorterConvert(); return; }
+    if (btn && btn.dataset.sorter === "info") { openCatalogEditor(btn.closest(".edit-sorter-tile").dataset.file); return; }
+    if (btn && btn.dataset.sorter === "remove") {
+        const tile = btn.closest(".edit-sorter-tile");
+        tile.remove();
+        if (sorter.star === tile.dataset.file) sorter.star = sorterOrder()[0];
+        sorterCommit();
+        return;
+    }
+    if (btn && btn.dataset.sorter === "eye") {
+        const file = btn.closest(".edit-sorter-tile").dataset.file;
+        const p = data[sorter.key].byId.get(sorter.id).properties;
+        const hidden = hiddenOf(p);
+        setHidden(p, hidden.includes(file) ? hidden.filter(f => f !== file) : hidden.concat(file));
+        changed(sorter.key);
+        record(true);
+        renderForm();
+        refreshPanel();
+        return;
+    }
+    if (btn && btn.dataset.sorter === "browse") {
+        const folder = LAYERS[sorter.key].photoFolder;
+        pickPhotoFiles(folder).then(function (found) {
+            if (!found || !sorter) return;
+            pickedNote(folder, found);
+            sorterAdd(found.picked);
+        });
+        return;
+    }
+    if (btn && btn.dataset.sorter === "star") {
+        sorter.star = btn.closest(".edit-sorter-tile").dataset.file;
+        sorterCommit();
+        return;
+    }
+    if (e.target.closest(".edit-sorter-view")) showSorterPhoto(-1);
+}
+
+// A tile is dragged among the others; a tile let go where it was picked up
+// (a click) is shown larger
+function sorterDown(e) {
+    const tile = e.target.closest(".edit-sorter-tile");
+    if (!tile || e.button !== 0 || e.target.closest("button")) return;
+    e.preventDefault();
+    tile.setPointerCapture(e.pointerId);
+    sorter.drag = { tile: tile, x: e.clientX, y: e.clientY, moved: false };
+}
+
+function sorterMove(e) {
+    const drag = sorter && sorter.drag;
+    if (!drag) return;
+    if (!drag.moved) {
+        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+        drag.moved = true;
+        drag.tile.classList.add("dragging");
+    }
+    // Near the top or bottom: scroll
+    const box = sorter.grid.getBoundingClientRect();
+    if (e.clientY < box.top + 40) sorter.grid.scrollTop -= 20;
+    else if (e.clientY > box.bottom - 40) sorter.grid.scrollTop += 20;
+    // Before the tile it's over (its left half) or after it (its right half)
+    const over = [...sorter.grid.querySelectorAll(".edit-sorter-tile")].find(function (t) {
+        if (t === drag.tile) return false;
+        const r = t.getBoundingClientRect();
+        return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    });
+    if (!over) return;
+    const r = over.getBoundingClientRect();
+    const target = e.clientX < r.left + r.width / 2 ? over : over.nextElementSibling;
+    if (target !== drag.tile && drag.tile.nextElementSibling !== target) {
+        sorter.grid.insertBefore(drag.tile, target);
+        sorterLabels();
+    }
+}
+
+function sorterUp() {
+    const drag = sorter && sorter.drag;
+    if (!drag) return;
+    sorter.drag = null;
+    drag.tile.classList.remove("dragging");
+    if (!drag.moved) showSorterPhoto(sorterOrder().indexOf(drag.tile.dataset.file));
+    else sorterCommit();
+}
+
+// One photo as large as the page allows (i: its place in the order; -1 closes)
+function showSorterPhoto(i) {
+    const order = sorterOrder();
+    sorter.viewing = i;
+    sorter.view.hidden = i < 0;
+    if (i < 0) return;
+    const file = order[i];
+    const img = sorter.view.querySelector("img");
+    const tileImg = sorter.grid.querySelector(`.edit-sorter-tile[data-file="${CSS.escape(file)}"] img`);
+    img.src = tileImg && tileImg.src ? tileImg.src : "";   // The tile's for now
+    sorter.view.querySelector(".edit-sorter-view-name").textContent = `${i + 1} of ${order.length} · ${file.split("/").pop()}`;
+    const u = layerPhotoUrls(sorter.key, file);
+    if (u.width) {
+        img.src = u.screen;
+    } else {
+        photoThumb(LAYERS[sorter.key].photoFolder, file, 1800).then(function (url) {
+            if (url && sorter && sorter.viewing === i) img.src = url;
+        });
+    }
+}
+
+// A photo shown large: Esc back, arrows to the next (the editor's own keys otherwise)
+window.addEventListener("keydown", function (e) {
+    if (!sorter || tn || sorter.viewing < 0) return;   // The Then & Now dialog has its own
+    e.stopPropagation();
+    const n = sorterOrder().length;
+    if (e.key === "Escape") {
+        e.preventDefault();
+        showSorterPhoto(-1);
+    } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        showSorterPhoto((sorter.viewing + (e.key === "ArrowRight" ? 1 : n - 1)) % n);
+    }
+}, true);
+
+// Photos: dragged up or down to change their order (the gallery's order). The
+// row moves among the others as it's dragged; letting go keeps the new order.
+let photoDrag = null;
+
+form.addEventListener("pointerdown", function (e) {
+    const row = e.target.closest(".edit-photo");
+    if (!row || e.button !== 0 || e.target.closest("button, select, input") || !selected) return;
+    e.preventDefault();
+    row.setPointerCapture(e.pointerId);
+    photoDrag = { row: row, list: row.parentElement, before: photoOrder(row.parentElement) };
+    row.classList.add("dragging");
+});
+
+form.addEventListener("pointermove", function (e) {
+    if (!photoDrag) return;
+    const { row, list } = photoDrag;
+    const others = [...list.querySelectorAll(".edit-photo")].filter(r => r !== row);
+    const next = others.find(r => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+    if (next) {
+        if (row.nextElementSibling !== next) list.insertBefore(row, next);
+    } else if (others.length && others[others.length - 1].nextElementSibling !== row) {
+        others[others.length - 1].after(row);
+    }
+});
+
+function photoOrder(list) {
+    return [...list.querySelectorAll(".edit-photo")].map(r => r.dataset.file);
+}
+
+function endPhotoDrag() {
+    if (!photoDrag) return;
+    const { row, list, before } = photoDrag;
+    photoDrag = null;
+    row.classList.remove("dragging");
+    const after = photoOrder(list);
+    if (after.join("\n") === before.join("\n") || !selected) return;
     const p = data[selected.key].byId.get(selected.id).properties;
-    const photos = photosOf(p).concat(e.target.value);
+    setPhotos(after, p.Photo && after.includes(p.Photo) ? p.Photo : after[0]);
+}
+form.addEventListener("pointerup", endPhotoDrag);
+form.addEventListener("pointercancel", endPhotoDrag);
+
+form.addEventListener("change", async function (e) {
+    if (!selected || e.target.dataset.photo !== "add" || !e.target.value) return;
+    const value = e.target.value;
+    const { key, id } = selected;
+    const added = await offerConversion(LAYERS[key].photoFolder, [value], layerPhotos(key, data[key].byId.get(id).properties));
+    if (!selected || selected.key !== key || selected.id !== id) return;
+    const p = data[key].byId.get(id).properties;
+    const have = layerPhotos(key, p);
+    const photos = have.concat(added.filter(f => !have.includes(f)));
     setPhotos(photos, p.Photo || photos[0]);
 });
 
 // A photo whose website copy isn't there: try the file in the website folder
 form.addEventListener("error", function (e) {
-    if (e.target.tagName === "IMG" && e.target.dataset.file && !e.target.dataset.tried) {
+    if (e.target.tagName === "IMG" && e.target.dataset.file && !e.target.dataset.tried && !e.target.dataset.local) {
         e.target.dataset.tried = "1";
         showLocalPhoto(e.target);
     }
 }, true);
 
+// 📅: Last updated set to today
+form.addEventListener("click", function (e) {
+    const b = e.target.closest("[data-today]");
+    if (!b || !selected) return;
+    e.preventDefault();
+    const input = form.querySelector(`input[name="${b.dataset.today}"]`);
+    if (!input) return;
+    input.value = today();
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
 form.addEventListener("input", function (e) {
     if (!selected) return;
     const field = LAYERS[selected.key].fields.find(f => f.key === e.target.name);
     if (!field) return;
-    data[selected.key].byId.get(selected.id).properties[field.key] = fieldValue(field, e.target);
+    const props = data[selected.key].byId.get(selected.id).properties;
+    props[field.key] = fieldValue(field, e.target);
+    if (LAYERS[selected.key].editIcon) selected.layer.setIcon(LAYERS[selected.key].editIcon(props));   // Its type, access...
+    if (field.key === "Direction") placeAimHandle();
     showProblems();
     changed(selected.key);
 
@@ -1770,7 +3730,7 @@ function startDrawing(mode) {
         map.pm.enableDraw(cfg.shape, { snappable: true, snapDistance: 15, finishOn: "dblclick", allowSelfIntersection: true });
     }
     setHint(cfg.twoPoints ? "Click the spot on the old map, then the same spot today; Esc cancels."
-        : cfg.shape === "Point" ? "Click where the new marker goes; Esc cancels."
+        : cfg.shape === "Point" ? `Click where the new ${cfg.one} goes; Esc cancels.`
         : mode === "extend"
         ? "Click to add points to this end, double-click the last one to finish; Esc cancels."
         : "Click to add points, double-click to finish; Esc cancels.");
@@ -1811,6 +3771,7 @@ map.on("pm:create", function (e) {
             geometry: toMulti(geometry)
         };
         pendingNew = {};
+        if (LAYERS[active].dated) f.properties.Added = today();
         data[active].features.push(f);
         data[active].byId.set(id, f);
         if (placing) {
@@ -1878,6 +3839,7 @@ function revertOne(key, id) {
 function revertSelected() {
     const { key, id } = selected;
     finish();
+    if (key === "landmarks" && id in historyEdits) { delete historyEdits[id]; writeLocal(HISTORY_KEY, Object.keys(historyEdits).length ? historyEdits : null); }
     revertOne(key, id);
     changed(key);
     redraw(key);
@@ -1892,12 +3854,558 @@ function discardAll() {
     sheetRemovals = {};
     writeLocal(REMOVE_KEY, null);
     discardPlanFits();
+    historyEdits = {};
+    writeLocal(HISTORY_KEY, null);
+    discardCatalog();
     Object.keys(LAYERS).forEach(function (key) {
         changedIds(key).forEach(id => revertOne(key, id));
         changed(key);
         redraw(key);
     });
     setNote("All unsaved changes undone.");
+}
+
+// ---------- Photo details (catalogedit.js) ----------
+
+const CATALOG_API = {
+    readData: async function (name) {
+        if (dataDir) {
+            try { return await (await (await dataDir.getFileHandle(name)).getFile()).text(); } catch (err) { /* None there yet */ }
+        }
+        const r = await fetch(new URL(name, SITE_DATA), { cache: "no-store" }).catch(() => null);
+        return r && r.ok ? r.text() : null;
+    },
+    saveDataFile: saveDataFile,
+    files: () => photoFiles.photos || [],
+    // The original file, full size, in a window of its own: from the folder (so a photo not
+    // on the website yet shows too), else the website's copy. The window opens at once (a
+    // pop-up blocker allows that) and gets the picture when it's read.
+    openFull: async function (path) {
+        const win = window.open("about:blank", "_blank");
+        let url = new URL("../../assets/images/photos/" + String(path).split("/").map(encodeURIComponent).join("/"), import.meta.url).href;
+        if (photosDir) {
+            try {
+                const file = await (await photoFileHandle("photos", path)).getFile();
+                url = URL.createObjectURL(file);
+                setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+            } catch (err) { /* Not in the folder: the website's copy */ }
+        }
+        if (win) win.location.href = url;
+        else window.open(url, "_blank");
+    },
+    imgAttrs: (file, longest, which) => `${photoSrc("landmarks", file, longest, which)} data-folder="photos" data-file="${esc(file)}"`,
+    fillImages: root => fillLocalPhotos(root),
+    usedBy: function (file) {
+        const out = [];
+        ["landmarks", "photospots"].forEach(function (key) {
+            if (!data[key]) return;
+            data[key].features.forEach(function (f) {
+                if (data[key].removed.has(f.properties.id)) return;
+                if (layerPhotos(key, f.properties).includes(file)) out.push(`${LAYERS[key].name(f.properties)} (${key === "landmarks" ? "landmark" : "camera"})`);
+            });
+        });
+        return out;
+    },
+    changed: function () {
+        refreshPanel();
+        if (sorter) sorterLabels();
+    }
+};
+
+// ---------- Landmark histories (history.js) ----------
+// A landmark's written history is a Markdown file, content/landmarks/<id>.md
+// in the website folder (markdown.js says what it can hold). "Write the
+// history…" in a landmark's form opens the writing panel beside the editor:
+// the text on the left, how it will read on the right (or either alone), and
+// buttons for bold, headings, lists, footnotes and links to photos, other
+// landmarks, plans and basemaps. What's typed is kept in this browser until
+// Save, which writes the file (the old one copied to content/landmarks/backups/
+// first) and sets the landmark's History field, which gives its card the
+// "Read its history" button. An emptied history's file is deleted on Save.
+
+const HISTORY_KEY = "hampsteadHistory.edit.histories";   // Unsaved: id -> text
+var historyEdits = readLocal(HISTORY_KEY) || {};          // (var: counted by refreshPanel, which can run earlier)
+var historyOriginal = {};   // id -> text as saved (read when first needed)
+
+async function contentDir(create) {
+    return (await photosDir.getDirectoryHandle("content", { create: create })).getDirectoryHandle("landmarks", { create: create });
+}
+
+// A history as saved: from the website folder, or else the website
+async function loadHistoryText(id) {
+    if (id in historyOriginal) return historyOriginal[id];
+    let text = "";
+    try {
+        if (photosDir) {
+            const dir = await contentDir(false);
+            text = await (await (await dir.getFileHandle(id + ".md")).getFile()).text();
+        } else {
+            const r = await fetch(new URL(`../../content/landmarks/${encodeURIComponent(id)}.md`, import.meta.url), { cache: "no-store" });
+            text = r.ok ? await r.text() : "";
+        }
+    } catch (err) { text = ""; }   // None yet
+    historyOriginal[id] = text;
+    return text;
+}
+
+// The saved texts of the ones with unsaved changes (after a folder is chosen,
+// they're read again from it); unchanged ones stop counting
+async function loadHistoryOriginals() {
+    historyOriginal = {};
+    for (const id of Object.keys(historyEdits)) await loadHistoryText(id);
+    Object.keys(historyEdits).forEach(function (id) { if (historyEdits[id] === historyOriginal[id]) delete historyEdits[id]; });
+    writeLocal(HISTORY_KEY, Object.keys(historyEdits).length ? historyEdits : null);
+    refreshPanel();
+}
+
+function unsavedHistories() {
+    if (!historyEdits || !historyOriginal) return [];   // Not set up yet
+    return Object.keys(historyEdits).filter(id => historyEdits[id] !== historyOriginal[id]);
+}
+
+function historyText(id) {
+    return id in historyEdits ? historyEdits[id] : (historyOriginal[id] || "");
+}
+
+const writer = document.createElement("div");
+writer.className = "edit-writer";
+writer.hidden = true;
+writer.innerHTML = `
+    <div class="edit-writer-head">
+        <span class="edit-writer-title"></span>
+        <span class="edit-writer-modes" role="group" aria-label="Show">
+            <button type="button" data-wmode="write">Write</button>
+            <button type="button" data-wmode="both">Both</button>
+            <button type="button" data-wmode="preview">Preview</button>
+        </span>
+        <button type="button" data-wact="close" class="edit-primary" title="Close the writing panel (what you wrote is kept until you Save or Discard)">Done</button>
+    </div>
+    <div class="edit-writer-tools">
+        <button type="button" data-wtool="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+        <button type="button" data-wtool="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+        <button type="button" data-wtool="h1" title="Heading">H1</button>
+        <button type="button" data-wtool="h2" title="Smaller heading">H2</button>
+        <button type="button" data-wtool="ul" title="List">• List</button>
+        <button type="button" data-wtool="ol" title="Numbered list">1. List</button>
+        <button type="button" data-wtool="quote" title="Quotation">“ ”</button>
+        <button type="button" data-wtool="footnote" title="Footnote: a number here, and its note at the end">Note¹</button>
+        <button type="button" data-wtool="link" title="Link to another website">Web link</button>
+        <button type="button" data-wtool="photo" title="Put a photo in the text, or link to one: choose it in the photos folder">Photo…</button>
+        <select data-wtool="landmark" title="Link to another landmark"></select>
+        <button type="button" data-wtool="plan" title="Link to a survey plan (shows it on the map)">Plan link</button>
+        <button type="button" data-wtool="basemap" title="Link that switches the map to a basemap">Basemap link</button>
+        <button type="button" data-wtool="help" title="How to mark the text">?</button>
+    </div>
+    <div class="edit-writer-help" hidden>
+        <b>How to mark the text</b> (the buttons above do it for you):
+        <code># Heading</code>, <code>## Smaller heading</code>, <code>**bold**</code>, <code>*italic*</code>,
+        <code>- list item</code>, <code>1. numbered item</code>, <code>&gt; quotation</code>, <code>---</code> a dividing line.
+        A blank line starts a new paragraph.
+        Links: <code>[words](https://…)</code>, <code>[words](photo:Name.jpg)</code>, <code>[words](landmark:12)</code>,
+        <code>[words](plan:D-12345)</code>, <code>[words](basemap:Chace Hampstead (1857))</code>.
+        A photo in the text: <code>![caption](photo:Name.jpg)</code>; one with a Then &amp; Now pair fades between them,
+        or add <code>#then</code> or <code>#now</code> after its name for just that one, still: <code>![caption](photo:Name.jpg#then)</code>.
+        A newspaper article or clipping (kept in <code>assets/images/articles/</code>, not with the photos): <code>![caption](article:Name.jpg)</code>.
+        A footnote: <code>text[^1]</code>, and anywhere on its own line <code>[^1]: the note</code>.
+    </div>
+    <div class="edit-writer-body">
+        <textarea class="edit-writer-text" spellcheck="true" placeholder="Write the landmark's history here…"></textarea>
+        <div class="edit-writer-preview"><article class="history-article md-preview"></article></div>
+    </div>
+    <div class="edit-writer-foot"><span class="edit-writer-count"></span><span class="edit-writer-status"></span></div>
+    <form class="edit-writer-photo" hidden>
+        <b>Photo</b>
+        <div class="edit-writer-photo-pick"></div>
+        <fieldset><legend>Put in</legend>
+            <label><input type="radio" name="wp-use" value="text" checked> The photo itself, with a caption under it</label>
+            <label><input type="radio" name="wp-use" value="link"> A link to it (opens it in the gallery)</label>
+        </fieldset>
+        <fieldset class="edit-writer-photo-pair" hidden><legend>It has a Then &amp; Now pair: show</legend>
+            <label><input type="radio" name="wp-show" value="" checked> Then and Now, fading into each other</label>
+            <label><input type="radio" name="wp-show" value="then"> Just Then, still</label>
+            <label><input type="radio" name="wp-show" value="now"> Just Now, still</label>
+        </fieldset>
+        <div class="edit-writer-photo-buttons"><button type="button" data-wphoto="cancel">Cancel</button><button type="submit" class="edit-primary">Insert</button></div>
+    </form>
+`;
+document.body.appendChild(writer);
+var writerReady = true;   // (var: finish() can run before this point while the page sets up)
+L.DomEvent.disableClickPropagation(writer);
+L.DomEvent.disableScrollPropagation(writer);
+
+const writerText = writer.querySelector(".edit-writer-text");
+const writerPreview = writer.querySelector(".edit-writer-preview article");
+const WRITER_MODE_KEY = "hampsteadHistory.edit.writerMode";
+let writerId = null;      // The landmark being written about
+var writerOpenText = null;   // Its text when the panel opened (var: askUpdated can run before this point)
+let previewTimer = null;
+
+function setWriterMode(mode) {
+    writer.dataset.mode = mode;
+    writer.querySelectorAll("[data-wmode]").forEach(b => b.classList.toggle("on", b.dataset.wmode === mode));
+    try { localStorage.setItem(WRITER_MODE_KEY, mode); } catch (err) { /* Fine */ }
+    if (mode !== "write") renderPreview();
+}
+
+// Beside the editor's panel, over the rest of the map
+function placeWriter() {
+    writer.style.left = Math.round(panel.getBoundingClientRect().right + 10) + "px";
+}
+window.addEventListener("resize", function () { if (!writer.hidden) placeWriter(); });
+
+async function openWriter() {
+    if (!selected || selected.key !== "landmarks") return;
+    const id = selected.id;
+    const p = data.landmarks.byId.get(id).properties;
+    writerId = id;
+    writer.querySelector(".edit-writer-title").textContent = "History: " + (p.Name || `Landmark ${id}`);
+    writerText.value = "";
+    writerText.disabled = true;
+    writer.hidden = false;
+    placeWriter();
+    let mode = "both";
+    try { mode = localStorage.getItem(WRITER_MODE_KEY) || "both"; } catch (err) { /* Fine */ }
+    fillWriterLists(p);
+    await loadHistoryText(id);
+    if (writerId !== id) return;
+    writerText.value = historyText(id);
+    writerOpenText = writerText.value;   // A change to it counts toward Updated (askUpdated)
+    writerText.disabled = false;
+    setWriterMode(mode);
+    writerStatus();
+    writerText.focus();
+    writerText.setSelectionRange(0, 0);   // From the top
+    writerText.scrollTop = 0;
+}
+
+function closeWriter() {
+    if (!writerReady || writer.hidden) return;
+    if (selected && selected.key === "landmarks" && selected.id === writerId && writerText.value !== writerOpenText) selected.historyChanged = true;
+    writer.hidden = true;
+    writerId = null;
+    if (selected && selected.key === "landmarks") renderForm();   // Its history line
+}
+
+// ---------- A photo for the history (the Photo… button) ----------
+// The usual file picker, opening in the photos folder (photos from
+// elsewhere are copied in, PNGs offered for converting, as for a landmark's
+// photos); without the website folder chosen, a list of the website's photos
+// instead. Then a small form: the photo in the text or a link to it, and for
+// one with a Then & Now pair, whether it fades or shows just Then or Now
+// (#then, #now after its name: history.js).
+const photoForm = writer.querySelector(".edit-writer-photo");
+let photoChoice = [];   // The photos chosen, waiting for the form
+
+async function choosePhoto() {
+    const folder = LAYERS.landmarks.photoFolder;
+    if (photosDir && "showOpenFilePicker" in window) {
+        const found = await pickPhotoFiles(folder);
+        if (!found) return;
+        pickedNote(folder, found);
+        const files = await offerConversion(folder, found.picked);
+        if (files.length) openPhotoForm(files);
+    } else {
+        openPhotoForm([]);   // Chosen from the list in the form
+    }
+}
+
+function openPhotoForm(files) {
+    photoChoice = files;
+    const pick = photoForm.querySelector(".edit-writer-photo-pick");
+    if (files.length) {
+        pick.innerHTML = files.map(f => `<div class="edit-writer-photo-name">${esc(f)}</div>`).join("");
+    } else {
+        const p = writerId !== null && data.landmarks.byId.get(writerId) ? data.landmarks.byId.get(writerId).properties : {};
+        const mine = layerPhotos("landmarks", p);
+        const others = (photoFiles.Landmarks || []).filter(f => !mine.includes(f) && !isPairPhoto(f));
+        pick.innerHTML = `<select name="wp-file"><option value="">Choose a photo…</option>` +
+            (mine.length ? `<optgroup label="This landmark's photos">${mine.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join("")}</optgroup>` : "") +
+            (others.length ? `<optgroup label="Other photos">${photoOptions(others)}</optgroup>` : "") + `</select>` +
+            `<div class="edit-writer-photo-note">Choose the website folder (Use folder…) to browse for photos instead.</div>`;
+    }
+    photoForm.querySelector('[name="wp-use"][value="text"]').checked = true;
+    photoForm.querySelector('[name="wp-show"][value=""]').checked = true;
+    showPairChoice();
+    photoForm.hidden = false;
+    (photoForm.querySelector("select") || photoForm.querySelector('[type="submit"]')).focus();
+}
+
+function chosenPhotos() {
+    const sel = photoForm.querySelector('[name="wp-file"]');
+    return sel ? (sel.value ? [sel.value] : []) : photoChoice;
+}
+
+// The fade / Then / Now choice: for a photo in the text with a pair
+function showPairChoice() {
+    const folder = LAYERS.landmarks.photoFolder;
+    const inText = photoForm.querySelector('[name="wp-use"]:checked').value === "text";
+    photoForm.querySelector(".edit-writer-photo-pair").hidden = !(inText && chosenPhotos().some(f => filePair(folder, f)));
+}
+photoForm.addEventListener("change", showPairChoice);
+photoForm.addEventListener("keydown", function (e) {
+    e.stopPropagation();   // Not the writer's or editor's keys
+    if (e.key === "Escape") { e.preventDefault(); photoForm.hidden = true; writerText.focus(); }
+});
+photoForm.addEventListener("click", function (e) {
+    if (e.target.closest('[data-wphoto="cancel"]')) { photoForm.hidden = true; writerText.focus(); }
+});
+photoForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    const files = chosenPhotos();
+    if (!files.length) return;
+    const folder = LAYERS.landmarks.photoFolder;
+    const inText = photoForm.querySelector('[name="wp-use"]:checked').value === "text";
+    const show = photoForm.querySelector('[name="wp-show"]:checked').value;
+    photoForm.hidden = true;
+    writerText.focus();
+    if (!inText) { insertLink("photo:" + files[0], "the photo"); return; }
+    const caption = selectedText() || "Caption";
+    const before = writerText.value.slice(0, writerText.selectionStart);
+    const lead = !before || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+    const text = lead + files.map(function (f, i) {
+        const suffix = show && filePair(folder, f) ? "#" + show : "";
+        return `![${i ? "Caption" : caption}](photo:${f}${suffix})\n\n`;
+    }).join("");
+    replaceSelection(text, lead.length + 2, lead.length + 2 + caption.length);   // The first caption, selected to type over
+});
+
+// The landmark list in the toolbar
+function fillWriterLists(p) {
+    const all = data.landmarks.features.filter(f => !data.landmarks.removed.has(f.properties.id) && f.properties.id !== p.id)
+        .map(f => f.properties).sort((a, b) => String(a.Name || "").localeCompare(String(b.Name || "")));
+    writer.querySelector('[data-wtool="landmark"]').innerHTML = `<option value="">Landmark link…</option>` +
+        all.map(q => `<option value="${q.id}">${esc(q.Name || `Landmark ${q.id}`)}</option>`).join("");
+}
+
+function writerStatus() {
+    const text = writerText.value;
+    const words = (text.match(/[A-Za-z0-9'’]+/g) || []).length;
+    writer.querySelector(".edit-writer-count").textContent = `${words} word${words === 1 ? "" : "s"}`;
+    const unsaved = writerId !== null && historyEdits[writerId] !== undefined && historyEdits[writerId] !== historyOriginal[writerId];
+    writer.querySelector(".edit-writer-status").textContent = unsaved ? "Unsaved: kept in this browser until you Save" : "Saved";
+}
+
+function renderPreview() {
+    if (writer.hidden || writer.dataset.mode === "write" || writerId === null) return;
+    const f = data.landmarks.byId.get(writerId);
+    if (!f) return;
+    writerPreview.innerHTML = historyHtml(f.properties, writerText.value, WRITER_HELPERS);
+    writerPreview.querySelectorAll("img[data-file]").forEach(function (img) {
+        img.dataset.folder = "photos";
+        if (!img.getAttribute("src")) { img.removeAttribute("src"); img.dataset.local = "1200"; }   // No website copy yet
+    });
+    fillLocalPhotos(writerPreview);
+}
+
+// Photos not on the website yet: from the website folder
+writerPreview.addEventListener("error", function (e) {
+    const img = e.target;
+    if (img.tagName !== "IMG" || !img.dataset.file || img.dataset.tried || img.dataset.local) return;
+    img.dataset.tried = "1";
+    img.dataset.folder = "photos";
+    showLocalPhoto(img).then(function () {
+        if (!img.src.startsWith("blob:")) img.closest(".md-figure, .history-lead")?.classList.add("md-missing");
+    });
+}, true);
+writerPreview.addEventListener("click", e => { if (e.target.closest("a")) e.preventDefault(); });
+
+// What's typed: kept, counted as unsaved, and the landmark's History set
+// (on when there's text, off when there's none)
+function historyTyped() {
+    if (writerId === null) return;
+    const id = writerId, text = writerText.value;
+    if (text === historyOriginal[id]) delete historyEdits[id];
+    else historyEdits[id] = text;
+    writeLocal(HISTORY_KEY, Object.keys(historyEdits).length ? historyEdits : null);
+    const f = data.landmarks.byId.get(id);
+    const want = text.trim() ? true : null;
+    if (f && (f.properties.History || null) !== want) {
+        if (want) f.properties.History = true;
+        else delete f.properties.History;
+        changed("landmarks");
+        if (selected && selected.key === "landmarks" && selected.id === id) record(true);
+        redraw("landmarks");
+    }
+    refreshPanel();
+    writerStatus();
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(renderPreview, 150);
+}
+writerText.addEventListener("input", historyTyped);
+
+// The preview's photos: the website's copies, or (none yet) left empty for the
+// editor's own copy (fillLocalPhotos), not the full-size file
+const WRITER_HELPERS = Object.assign({}, HISTORY_HELPERS, {
+    noGalleryButton: true,
+    photoUrls: function (file) {
+        const u = landmarkPhotoUrls(file);
+        return u.width ? u : { thumb: "", screen: "", original: "" };
+    }
+});
+
+// ---------- The toolbar ----------
+
+function replaceSelection(text, selectFrom, selectTo) {
+    const start = writerText.selectionStart, end = writerText.selectionEnd;
+    writerText.focus();
+    writerText.setSelectionRange(start, end);
+    // Kept in the box's own undo list (Ctrl+Z) where the browser allows
+    if (!document.execCommand || !document.execCommand("insertText", false, text)) {
+        writerText.setRangeText(text, start, end, "end");
+    }
+    if (selectFrom !== undefined) writerText.setSelectionRange(start + selectFrom, start + (selectTo === undefined ? selectFrom : selectTo));
+    historyTyped();
+}
+
+function selectedText() {
+    return writerText.value.slice(writerText.selectionStart, writerText.selectionEnd);
+}
+
+// **text** etc. around the selection (or a word to type over)
+function wrapSelection(mark, placeholder) {
+    const sel = selectedText() || placeholder;
+    replaceSelection(mark + sel + mark, mark.length, mark.length + sel.length);
+}
+
+// "# ", "- "... at the start of each selected line
+function prefixLines(prefix) {
+    const v = writerText.value;
+    let start = writerText.selectionStart, end = writerText.selectionEnd;
+    start = v.lastIndexOf("\n", start - 1) + 1;
+    const nl = v.indexOf("\n", end);
+    end = nl === -1 ? v.length : nl;
+    writerText.setSelectionRange(start, end);
+    const lines = v.slice(start, end).split("\n");
+    const out = lines.map((line, i) => (typeof prefix === "function" ? prefix(i) : prefix) + line.replace(/^(#{1,3} |[-*] |\d+\. |> )/, "")).join("\n");
+    replaceSelection(out, out.length);
+}
+
+function insertLink(href, fallbackWords) {
+    const words = selectedText() || fallbackWords;
+    const text = `[${words}](${href})`;
+    replaceSelection(text, 1, 1 + words.length);
+}
+
+function addFootnote() {
+    const v = writerText.value;
+    let n = 1;
+    while (v.includes(`[^${n}]`)) n++;
+    const at = writerText.selectionEnd;
+    writerText.setSelectionRange(at, at);
+    replaceSelection(`[^${n}]`);
+    const end = writerText.value.length;
+    writerText.setSelectionRange(end, end);
+    const lead = writerText.value.endsWith("\n\n") ? "" : writerText.value.endsWith("\n") ? "\n" : "\n\n";
+    replaceSelection(`${lead}[^${n}]: `);
+    writerText.scrollTop = writerText.scrollHeight;
+}
+
+writer.addEventListener("click", function (e) {
+    const mode = e.target.closest("[data-wmode]");
+    if (mode) { setWriterMode(mode.dataset.wmode); return; }
+    if (e.target.closest('[data-wact="close"]')) { closeWriter(); return; }
+    const tool = e.target.closest("button[data-wtool]");
+    if (!tool || writerText.disabled) return;
+    const t = tool.dataset.wtool;
+    if (t === "bold") wrapSelection("**", "bold words");
+    if (t === "italic") wrapSelection("*", "italic words");
+    if (t === "h1") prefixLines("# ");
+    if (t === "h2") prefixLines("## ");
+    if (t === "ul") prefixLines("- ");
+    if (t === "ol") prefixLines(i => `${i + 1}. `);
+    if (t === "quote") prefixLines("> ");
+    if (t === "footnote") addFootnote();
+    if (t === "photo") choosePhoto();
+    if (t === "link") {
+        const url = prompt("The website's address (starting https://):", "https://");
+        if (url && /^(https?:\/\/|mailto:)\S+$/i.test(url.trim())) insertLink(url.trim(), "words to click");
+    }
+    if (t === "plan") {
+        const n = prompt("The plan number (as on its card, e.g. D-12345 or C-123):");
+        if (n && n.trim()) insertLink("plan:" + n.trim(), "plan " + n.trim());
+    }
+    if (t === "basemap") {
+        const name = prompt("The basemap's name, as in the basemap list (e.g. Chace Hampstead (1857) or Hurd Hampstead (1892)):");
+        if (name && name.trim()) insertLink("basemap:" + name.trim(), name.trim());
+    }
+    if (t === "help") writer.querySelector(".edit-writer-help").hidden = !writer.querySelector(".edit-writer-help").hidden;
+});
+
+writer.addEventListener("change", function (e) {
+    const t = e.target.dataset.wtool;
+    if (!t || !e.target.value) return;
+    const value = e.target.value;
+    e.target.value = "";
+    if (t === "landmark") {
+        const q = data.landmarks.byId.get(Number(value));
+        insertLink("landmark:" + value, q ? (q.properties.Name || "the landmark") : "the landmark");
+    }
+});
+
+writerText.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === "b") { e.preventDefault(); wrapSelection("**", "bold words"); }
+        if (k === "i") { e.preventDefault(); wrapSelection("*", "italic words"); }
+    }
+    if (e.key === "Escape") { e.preventDefault(); closeWriter(); }
+});
+
+// The landmark form's history line and button (renderForm)
+function historyFormHtml(key, p) {
+    if (key !== "landmarks") return "";
+    const id = p.id;
+    let status;
+    if (!(id in historyOriginal) && !(id in historyEdits)) {
+        status = p.History ? "Has a history" : "No history yet";
+        loadHistoryText(id).then(function () { if (selected && selected.key === "landmarks" && selected.id === id && writer.hidden) renderForm(); });
+    } else {
+        const text = historyText(id);
+        const words = (text.match(/[A-Za-z0-9'’]+/g) || []).length;
+        status = text.trim() ? `${words} word${words === 1 ? "" : "s"}` : "No history yet";
+        if (unsavedHistories().includes(String(id))) status += " (unsaved changes)";
+    }
+    return `<div class="edit-onmap edit-history"><div class="edit-onmap-label">History</div>
+        <div class="edit-history-row"><span class="edit-history-status">${esc(status)}</span>
+        <button type="button" data-history="open" class="edit-primary">${p.History || historyText(id).trim() ? "Edit the history…" : "Write the history…"}</button></div>
+        <div class="edit-field-hint">A longer write-up, read from its card ("Read its history"). Saved as content\\landmarks\\${esc(id)}.md in the website folder.</div></div>`;
+}
+
+form.addEventListener("click", function (e) {
+    if (e.target.closest('[data-history="open"]')) openWriter();
+});
+
+// Saving: each changed history into content/landmarks (old one copied to its
+// backups/ first; an emptied one's file deleted), or downloaded
+async function saveHistories() {
+    const ids = unsavedHistories();
+    if (!ids.length) return null;
+    if (!photosDir) {
+        ids.forEach(function (id) {
+            if (historyEdits[id].trim()) download(id + ".md", historyEdits[id]);
+            historyOriginal[id] = historyEdits[id];
+            delete historyEdits[id];
+        });
+        writeLocal(HISTORY_KEY, Object.keys(historyEdits).length ? historyEdits : null);
+        return `${ids.length} histor${ids.length > 1 ? "ies" : "y"} (downloaded: put ${ids.length > 1 ? "them" : "it"} in content\\landmarks)`;
+    }
+    const dir = await contentDir(true);
+    let backups = null;
+    for (const id of ids) {
+        const name = id + ".md", text = historyEdits[id];
+        let existing = null;
+        try { existing = await (await dir.getFileHandle(name)).getFile(); } catch (err) { /* New */ }
+        if (existing) {
+            backups = backups || await dir.getDirectoryHandle("backups", { create: true });
+            await writeFile(await backups.getFileHandle(`${id}_${stamp()}.md`, { create: true }), await existing.text());
+        }
+        if (text.trim()) await writeFile(await dir.getFileHandle(name, { create: true }), text);
+        else if (existing) await dir.removeEntry(name);
+        historyOriginal[id] = text.trim() ? text : "";
+        delete historyEdits[id];
+        writeLocal(HISTORY_KEY, Object.keys(historyEdits).length ? historyEdits : null);
+    }
+    return `${ids.length} histor${ids.length > 1 ? "ies" : "y"} (content/landmarks${backups ? ", old ones kept in its backups folder" : ""})`;
 }
 
 // ---------- Check all ----------
@@ -1960,7 +4468,7 @@ function drawProblems() {
     problemsLayer.clearLayers();
     const look = { renderer: problemsRenderer, pane: "problems", interactive: false, pmIgnore: true, snapIgnore: true, color: "#E53935" };
     // Just above the layer being edited, so other layers stay on top
-    map.getPane("problems").style.zIndex = { plans: 436, walls: 452, markers: 461, pins: 581 }[active] || 460;
+    map.getPane("problems").style.zIndex = { plans: 436, walls: 452, markers: 461, pins: 581, landmarks: 605, photospots: 606 }[active] || 460;
     [active].forEach(function (key) {   // Just the layer being edited
         const layer = data[key];
         if (!layer || !isLayerShown(key)) return;
@@ -1971,7 +4479,8 @@ function drawProblems() {
             if (!problemsOf(key, f).length) return;
             const shape = LAYERS[key].shape;
             if (shape === "Point") {
-                eachPoint(f.geometry, c => L.circleMarker([c[1], c[0]], Object.assign({ radius: 9, weight: 2.5, fill: true, fillColor: "#FF8A80", fillOpacity: 0.85 }, look)).addTo(problemsLayer));
+                const ring = key === "landmarks" ? { radius: 17, weight: 3, fill: false } : { radius: 9, weight: 2.5, fill: true, fillColor: "#FF8A80", fillOpacity: 0.85 };
+                eachPoint(f.geometry, c => L.circleMarker([c[1], c[0]], Object.assign(ring, look)).addTo(problemsLayer));
             } else if (shape === "Polygon") {
                 // Shaded see-through red inside, red edge
                 const polys = f.geometry.coordinates.map(poly => poly.map(r => r.map(c => [c[1], c[0]])));
@@ -1989,7 +4498,7 @@ function drawProblems() {
         });
     });
 }
-map.on("wallschange planschange markerschange zoomend", scheduleProblems);   // Stones change size with the zoom
+map.on("wallschange planschange markerschange landmarkschange zoomend", scheduleProblems);   // Stones change size with the zoom
 
 // ---------- Right-click menu (walls) ----------
 // On the wall being edited: Delete point (on a point), Split here. On any wall,
@@ -2195,7 +4704,7 @@ function fileText(key) {
     const features = layer.features.filter(f => !layer.removed.has(f.properties.id)).map(function (f) {
         const props = {};
         order.forEach(k => { props[k] = k in f.properties ? f.properties[k] : null; });
-        Object.keys(f.properties).forEach(k => { if (!(k in props)) props[k] = f.properties[k]; });
+        Object.keys(f.properties).forEach(k => { if (!(k in props) && !(LAYERS[key].dropped || []).includes(k)) props[k] = f.properties[k]; });
         return JSON.stringify({ type: "Feature", properties: props, geometry: f.geometry });
     });
     return "{\n\"type\": \"FeatureCollection\",\n" +
@@ -2237,6 +4746,7 @@ async function save() {
 }
 
 async function saveAll() {
+    askUpdated();   // The one being edited, before it's saved
     const keys = Object.keys(LAYERS).filter(k => changedIds(k).length);
     if (!keys.length && !unsavedExtras()) return;
     setNote("Saving…");
@@ -2304,6 +4814,23 @@ async function saveAll() {
         layer.features.forEach(f => layer.original.set(f.properties.id, JSON.stringify(f)));
         changed(key);
         redraw(key);
+    }
+    try {
+        const histories = await saveHistories();
+        if (histories) saved.push(histories);
+    } catch (err) {
+        console.error(err);
+        setNote((saved.length ? "Saved " + saved.join("; ") + ", but " : "") + `couldn't save the histories: ${err.message}`, true);
+        refreshPanel();
+        return;
+    }
+    try {
+        if (catalogUnsaved()) saved.push(await saveCatalog());
+    } catch (err) {
+        console.error(err);
+        setNote((saved.length ? "Saved " + saved.join("; ") + ", but " : "") + `couldn't save the photo details: ${err.message}`, true);
+        refreshPanel();
+        return;
     }
     try {
         if (unsavedPlanFits()) saved.push(await saveFits());
@@ -2482,6 +5009,9 @@ async function reload() {
 // the removed NHDOT sheets (and their moved pictures) and the plan image fits
 let localImageUrls = [];
 async function loadFolderExtras() {
+    await loadHistoryOriginals();
+    await reloadCatalog().catch(err => console.error(err));   // Histories with unsaved changes: their saved text, from the folder now
+    checkLeftoverPngs().then(checkOrphanCopies);
     if (!dataDir) return;
     const readJSON = async function (name) {
         try { return JSON.parse(await (await (await dataDir.getFileHandle(name)).getFile()).text()); } catch (err) { return null; }
@@ -2578,6 +5108,8 @@ panel.addEventListener("click", function (e) {
     if (act.startsWith("sheet-")) return;   // The sheet chooser's (above)
     setNote("");
     if (act === "folder") (dataDir || !savedHandle ? chooseFolder() : reconnect());
+    if (act === "catalog") openCatalogEditor();
+    if (act === "bookpictures") openBookPictures();
     if (act === "new") { if (drawing === "new") stopDrawing(); else if (!drawing) startDrawing("new"); }
     if (act === "delete") { if (pickedVertex) deletePickedVertex(); else deleteSelected(); }
     if (act === "revert") revertSelected();
@@ -2589,6 +5121,7 @@ panel.addEventListener("click", function (e) {
 
 document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && !menu.hidden) { closeMenu(); return; }
+    if (e.key === "Escape" && cameraPicking) { endCameraPick(); renderForm(); return; }
     if (e.target.closest("input, select, textarea")) return;
     if (e.key === "Escape") {
         if (drawing) stopDrawing();
@@ -2635,6 +5168,8 @@ setHint("Loading…");
         restored += changedIds(key).length;
         redraw(key);
     }
+    await setupCatalogEditor(CATALOG_API).catch(err => console.error(err));
+    setupBookPictures(CATALOG_API);
     await loadFolderExtras();   // Removed sheets and image fits, from the folder too
     refreshPanel();
     loadPhotoFiles();

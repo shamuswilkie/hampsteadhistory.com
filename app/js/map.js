@@ -125,7 +125,13 @@ export function bottomButtonsRow() {
 // On phones and small screens base.css lays them out in one row instead:
 // - +, home, then "show me where I am" in the corner.
 new HomeControl().addTo(map);
-L.control.locate({ position: "bottomright" }).addTo(map);
+// The device's GPS (or a receiver feeding it through mock locations): without
+// enableHighAccuracy, browsers may give a rough Wi-Fi/cell-tower position instead;
+// maximumAge 0, a fresh fix each time rather than a remembered one
+L.control.locate({
+    position: "bottomright",
+    locateOptions: { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
+}).addTo(map);
 
 // + / -: ZOOM_STEP a press, FINE_STEP with Ctrl (or ⌘ on a Mac)
 const zoomButtons = L.control.zoom({

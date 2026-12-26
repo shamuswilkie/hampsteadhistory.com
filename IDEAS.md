@@ -105,6 +105,10 @@ Goal: the main page becomes a landing page with Hampstead history content (linki
 - [x] **Bring the plans map into the main page** as its own feature file (`app/js/plans.js`); the old `plans/js` and `plans/data` are gone, so `app/data` is the only copy of the data.
 - [ ] **Plans in a single year** instead of a range, if the range turns out to be more than people need.
 
+## Photo browser
+
+- [ ] **"Show only what's in current map view"** in the photo browser (Browse + map): list only the photos whose camera is in the area on screen, updating as the map moves.
+
 ## Gallery
 
 - [ ] **Galleries on history pages**: a simple way to mark up a set of pictures in a page (e.g. links with `data-gallery`) that opens `assets/gallery/`.

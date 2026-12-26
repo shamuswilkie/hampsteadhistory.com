@@ -1,0 +1,461 @@
+/* The browser down the left of /photos/ and /landmarks/ (app/js/browse.js).
+   Wide screens: docked (the history panel and the map move over for it); in
+   the Browse view the map is covered and the gallery fills the space.
+   Phones: over the whole page. */
+
+:root {
+    --browse-width: 320px;
+}
+
+.browse-panel {
+    position: fixed;
+    z-index: 1095;                 /* Over the map's controls; under the history panel (phones: it covers this) and the gallery */
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--browse-width);
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    background: #fff;
+    color: #222;
+    border-right: 1px solid #ddd6c8;
+    box-shadow: 2px 0 8px rgba(0, 0, 0, .12);
+    font: 14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.browse-panel[hidden] {
+    display: none;
+}
+
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    .browse-panel {
+        width: auto;
+        right: 0;
+        border-right: 0;
+    }
+}
+
+.browse-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 12px 8px;
+}
+
+.browse-title {
+    flex: 1 1 auto;
+    font-size: 17px;
+}
+
+.browse-views,
+.browse-groups {
+    display: flex;
+    border: 1px solid #cfc7b6;
+    border-radius: 7px;
+    overflow: hidden;
+}
+
+.browse-views button,
+.browse-groups button {
+    padding: 6px 10px;
+    border: 0;
+    border-left: 1px solid #cfc7b6;
+    background: #fff;
+    color: #222;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.browse-views button:first-child,
+.browse-groups button:first-child {
+    border-left: 0;
+}
+
+.browse-views button[hidden] {
+    display: none;
+}
+
+.browse-views button.on,
+.browse-groups button.on {
+    background: #6a3d9a;
+    color: #fff;
+}
+
+body.browse-landmarks .browse-views button.on,
+body.browse-landmarks .browse-groups button.on {
+    background: #a23b2c;
+}
+
+.browse-views button:hover:not(.on),
+.browse-groups button:hover:not(.on) {
+    background: #f1ede4;
+}
+
+.browse-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 12px 8px;
+    padding: 0 10px;
+    height: 38px;
+    border: 1px solid #cfc7b6;
+    border-radius: 8px;
+    color: #5f5a52;
+}
+
+.browse-search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    font: inherit;
+    background: none;
+}
+
+.browse-search:focus-within {
+    border-color: #6a3d9a;
+    box-shadow: 0 0 0 2px rgba(106, 61, 154, .2);
+}
+
+.browse-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+
+.browse-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 12px 8px;
+    font-size: 12px;
+    color: #5f5a52;
+}
+
+.browse-groups {
+    flex: 1;
+}
+
+.browse-groups button {
+    flex: 1;
+    white-space: nowrap;
+}
+
+/* Too narrow for the buttons: a drop-down list instead (browse.js fitGroups) */
+.browse-group-select {
+    display: none;
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid #cfc7b6;
+    border-radius: 7px;
+    background: #fff;
+    color: #222;
+    font: inherit;
+    font-size: 13px;
+}
+
+.browse-groups-compact .browse-groups {
+    display: none;
+}
+
+.browse-groups-compact .browse-group-select {
+    display: block;
+}
+
+/* Its right edge: drag to resize (wide screens) */
+.browse-resize {
+    position: absolute;
+    top: 0;
+    right: -4px;
+    bottom: 0;
+    width: 8px;
+    cursor: col-resize;
+    z-index: 2;
+    touch-action: none;
+}
+
+.browse-resize:hover,
+body.browse-resizing .browse-resize {
+    background: linear-gradient(to right, transparent 3px, rgba(106, 61, 154, .45) 3px, rgba(106, 61, 154, .45) 5px, transparent 5px);
+}
+
+body.browse-resizing {
+    cursor: col-resize;
+    user-select: none;
+}
+
+body.browse-resizing iframe,
+body.browse-resizing .gallery {
+    pointer-events: none;
+}
+
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    .browse-resize {
+        display: none;
+    }
+}
+
+.browse-pairs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 12px 8px;
+    font-size: 13px;
+}
+
+.browse-pairs[hidden] {
+    display: none;
+}
+
+.browse-list {
+    flex: 1 1 auto;
+    overflow: auto;
+    padding: 4px 0;
+    border-top: 1px solid #eee7da;
+}
+
+.browse-cat-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 4px 12px;
+    border: 0;
+    background: none;
+    color: #222;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.browse-cat-head:hover {
+    background: #f1ede4;
+}
+
+.browse-cat.open > .browse-cat-head {
+    font-weight: 600;
+    background: #f4eff9;
+}
+
+body.browse-landmarks .browse-cat.open > .browse-cat-head {
+    background: #f8ece9;
+}
+
+.browse-chevron {
+    display: flex;
+    color: #5f5a52;
+    transition: transform .15s;
+}
+
+.browse-chevron svg {
+    width: 14px;
+    height: 14px;
+}
+
+.browse-cat.open .browse-chevron {
+    transform: rotate(90deg);
+}
+
+.browse-cover {
+    width: 40px;
+    height: 30px;
+    object-fit: cover;
+    border-radius: 3px;
+    flex: 0 0 auto;
+}
+
+.browse-cat-name {
+    flex: 1;
+}
+
+.browse-cat-count {
+    font-size: 12px;
+    font-weight: 400;
+    color: #5f5a52;
+}
+
+.browse-cat-note {
+    margin: 4px 14px 6px 34px;
+    font-size: 13px;
+    color: #5f5a52;
+}
+
+.browse-thumbs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 6px;
+    padding: 4px 12px 12px 34px;
+}
+
+.browse-thumb {
+    position: relative;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: #eee;
+    cursor: pointer;
+    aspect-ratio: 1;
+    overflow: hidden;
+}
+
+.browse-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.browse-thumb:hover {
+    outline: 2px solid #c9b6e0;
+}
+
+.browse-thumb.current {
+    outline: 3px solid #6a3d9a;
+    outline-offset: 1px;
+}
+
+.browse-rows {
+    display: flex;
+    flex-direction: column;
+    padding: 2px 8px 10px 26px;
+}
+
+.browse-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: #222;
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.browse-row:hover {
+    background: #f1ede4;
+}
+
+.browse-row.current {
+    background: #f8e9e6;
+    outline: 2px solid #a23b2c;
+}
+
+.browse-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+}
+
+.browse-row-name small {
+    display: block;
+    color: #5f5a52;
+    font-size: 12px;
+}
+
+.browse-none {
+    padding: 16px;
+    color: #5f5a52;
+}
+
+.browse-foot {
+    padding: 8px 12px;
+    border-top: 1px solid #eee7da;
+    font-size: 12px;
+    color: #5f5a52;
+}
+
+/* The Browse button over the map (Map view) */
+.browse-map-button a {
+    display: flex !important;
+    align-items: center;
+    gap: 5px;
+    width: auto !important;
+    padding: 0 9px;
+    color: #222;
+    font: 600 13px/30px system-ui, -apple-system, "Segoe UI", sans-serif;
+    text-decoration: none;
+}
+
+/* ---------- Room for it (wide screens) ---------- */
+
+body.browse-docked #map {
+    margin-left: calc(var(--browse-dock, 0px) + var(--history-dock, 0px));
+    width: calc(100% - var(--gallery-dock, 0px) - var(--history-dock, 0px) - var(--browse-dock, 0px));
+}
+
+body.browse-docked .history-panel:not(.full) {
+    left: var(--browse-dock, 0px);
+}
+
+body.browse-docked .plan-info.pinned,
+body.browse-docked .loading-indicator {
+    left: calc(10px + var(--browse-dock, 0px) + var(--history-dock, 0px));
+}
+
+.search-control.browse-hidden {
+    display: none !important;
+}
+
+/* ---------- Browse view: no map; the gallery fills its place ---------- */
+
+.browse-stage {
+    position: fixed;
+    z-index: 1090;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    left: calc(var(--browse-dock, 0px) + var(--history-dock, 0px));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #1d1d1d;
+    color: #bbb;
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.browse-stage[hidden] {
+    display: none;
+}
+
+.browse-stage p {
+    max-width: 360px;
+    text-align: center;
+}
+
+body.browse-nomap .gallery.docked,
+body.browse-nomap .gallery.floating:not(:fullscreen) {
+    inset: 0 0 0 calc(var(--browse-dock, 0px) + var(--history-dock, 0px));
+    width: auto;
+    box-shadow: none;
+}
+
+body.browse-nomap .gallery .gallery-resize,
+body.browse-nomap .gallery .gallery-dock-button {
+    display: none !important;
+}
+
+/* A photo with a Then & Now pair: a half-filled circle in its lower right corner */
+.browse-pair-mark {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    display: flex;
+    padding: 2px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .92);
+    color: #6a3d9a;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+}

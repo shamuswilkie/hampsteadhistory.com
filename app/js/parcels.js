@@ -427,7 +427,8 @@ function setHovered(entry, e) {
 
 function choose(entry) {
     unpinPlan();
-    map.fire("parcelchosen");   // A marker's card closes (markers.js)
+    // A marker's card closes (markers.js); an open history lists the histories (history.js)
+    map.fire("parcelchosen", { historyTitle: `Parcel ${taxId(entry.props.displayid) || ""}`.trim() });
     chosen = entry;
     if (hovered === entry) previewCard.classList.remove("visible");
     restyleOutlines();
@@ -445,7 +446,7 @@ function unchoose() {
 dockedCard.addEventListener("click", function (e) {
     if (e.target.closest(".plan-info-close")) unchoose();
 });
-map.on("planchosen markerchosen", unchoose);
+map.on("planchosen markerchosen landmarkchosen", unchoose);
 
 // ---------- Picking (pick.js) ----------
 

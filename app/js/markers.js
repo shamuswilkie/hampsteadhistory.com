@@ -37,6 +37,8 @@ import { saved, saveSettings, sharedPick } from "./settings.js";
 import { fetchJSON } from "./utils.js";
 import { preset } from "./presets.js";
 import { openGallery, isGalleryOpen, showGalleryMessage } from "../../assets/gallery/gallery.js";
+import { compareFor, pairFadeHtml } from "./photopairs.js";
+import { pairLabel } from "./photocatalog.js";
 import { planGalleryItems, planHasImages, unpinPlan } from "./plans.js";
 import { highlight, HIGHLIGHT } from "./highlight.js";
 import { registerPick, pickClick, pickDouble, pickingOn } from "./pick.js";
@@ -243,7 +245,8 @@ fetchJSON(new URL("../data/Photos.json", import.meta.url), function (data) {
 });
 
 function photoUrl(sub, file) {
-    return new URL(sub + encodeURIComponent(file), PHOTOS_DIR).href;
+    // A photo in a subfolder is named by its path, e.g. "Schools/District 4.jpg"
+    return new URL(sub + String(file).split("/").map(encodeURIComponent).join("/"), PHOTOS_DIR).href;
 }
 
 // URLs for a photo: the website copies if they've been made, else the photo itself
@@ -281,7 +284,8 @@ function thumbnailOf(props) {
 function galleryFor(props) {
     const items = photosOf(props).map(function (file) {
         const u = photoUrls(file);
-        return { src: u.screen, thumb: u.thumb, original: u.original, width: u.width, height: u.height, caption: file };
+        return { src: u.screen, thumb: u.thumb, original: u.original, width: u.width, height: u.height, caption: file.split("/").pop(),
+                 compare: compareFor(file, photoSizes, photoUrls, (tag, inNames) => pairLabel(file, tag, inNames)) };   // A Then & Now pair (photopairs.js)
     });
     const starts = { photos: 0 };
     const plans = planGalleryItems(splitList(props.Plans));
@@ -325,6 +329,14 @@ function whereHtml(props) {
         (props["ID-OLD"] != null && props["ID-OLD"] !== "" ? `<div class="marker-tip-old">Old ID: ${esc(props["ID-OLD"])}</div>` : "");
 }
 
+// A marker's photo in its tooltip and card (a Then & Now pair fades)
+function markerPhotoHtml(file, props) {
+    const pair = compareFor(file, photoSizes, photoUrls);
+    const alt = `alt="Photo of marker ${esc(props.ID)}"`;
+    return pair ? pairFadeHtml(pair, `class="marker-tip-photo" ${alt}`, true)
+        : `<img class="marker-tip-photo" src="${esc(photoUrls(file).thumb)}" ${alt}>`;
+}
+
 function tooltipHtml(props) {
     const thumb = thumbnailOf(props);
     const photos = photosOf(props);
@@ -337,7 +349,7 @@ function tooltipHtml(props) {
         <div class="marker-tip-towns">${esc(towns.join(" · "))}${isExtra(props) ? " (not on the town line)" : ""}</div>
         ${whereHtml(props)}
         ${rows.join("")}
-        ${thumb ? `<img class="marker-tip-photo" src="${esc(photoUrls(thumb).thumb)}" alt="Photo of marker ${esc(props.ID)}">` : ""}
+        ${thumb ? markerPhotoHtml(thumb, props) : ""}
         ${photos.length ? `<div class="marker-tip-more">${photos.length} photo${photos.length > 1 ? "s" : ""}: double-click to view</div>` : ""}
     `;
 }
@@ -743,7 +755,7 @@ function fullCardHtml(props) {
         ${whereHtml(props)}
         ${props.Notes ? `<div class="marker-tip-notes">${esc(props.Notes)}</div>` : ""}
         ${plans.length ? `<table class="plan-info-plans"><tr><th>${plans.length > 1 ? "Plans" : "Plan"}</th><td>${plansHtml}</td></tr></table>` : ""}
-        ${thumb ? `<a href="#" data-photos title="View the photo${photos.length > 1 ? "s" : ""}"><img class="marker-tip-photo" src="${esc(photoUrls(thumb).thumb)}" alt="Photo of marker ${esc(props.ID)}"></a>` : ""}
+        ${thumb ? `<a href="#" data-photos title="View the photo${photos.length > 1 ? "s" : ""}">${markerPhotoHtml(thumb, props)}</a>` : ""}
         ${photos.length ? `<a href="#" class="plan-info-view-all" data-photos>${photos.length} photo${photos.length > 1 ? "s" : ""}</a>` : ""}
         ${count > photos.length && count > 1 ? `<a href="#" class="plan-info-view-all" data-view-all>View all ${count} images</a>` : ""}
         ${onLine ? `<div class="marker-step" role="group" aria-label="Next marker round the town line">
@@ -765,7 +777,8 @@ function choose(marker) {
     chosen = marker;
     marker.setStyle(markerStyle(marker.feature.properties, "chosen"));
     unpinPlan();
-    map.fire("markerchosen");   // A parcel's card closes (parcels.js)
+    // A parcel's card closes (parcels.js); an open history lists the histories (history.js)
+    map.fire("markerchosen", { historyTitle: `Boundary marker ${marker.feature.properties.ID}` });
     fullCard.innerHTML = fullCardHtml(marker.feature.properties);
     fullCard.classList.add("visible");
     fullCard.scrollTop = 0;
@@ -797,7 +810,7 @@ fullCard.addEventListener("click", function (e) {
     showImages(chosen.feature.properties, link.dataset.plan || (link.hasAttribute("data-photos") ? "photos" : null));
 });
 
-map.on("click planchosen parcelchosen", unchoose);   // Empty map, or a plan or parcel chosen
+map.on("click planchosen parcelchosen landmarkchosen", unchoose);   // Empty map, or a plan, parcel or landmark chosen
 
 let dataReplaced = false;
 fetchJSON(new URL("../data/TownBoundaryMarkers.geojson", import.meta.url), function (data) {

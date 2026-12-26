@@ -34,6 +34,11 @@ const lidarLayers = {
     MULTI: nhImageLayer("LiDAR_Bare_Earth_multi_HS_NH_2022", "NH GRANIT / UNH", { pane: "lidar", opacity: opacity / 100 })
 };
 
+// A choice's layer ("NW", "NE", "MULTI"), for marking it while its server is down (panel.js)
+export function lidarLayerFor(val) {
+    return lidarLayers[val] || null;
+}
+
 export function isLidarOn() {
     return Boolean(activeLidar);
 }

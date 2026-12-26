@@ -8,6 +8,7 @@
 // Esri basemaps draw with a different engine and aren't counted.
 
 import { map, bottomButtonsRow } from "./map.js";
+import { gpsBadgeSpace } from "./gpsaccuracy.js";
 
 const indicator = document.getElementById("loading-indicator");
 const text = indicator.querySelector(".loading-text");
@@ -44,12 +45,13 @@ function update() {
 function place() {
     const row = bottomButtonsRow();
     if (!row) return;
-    indicator.style.bottom = Math.round(window.innerHeight - row.bottom) + "px";
+    indicator.style.bottom = Math.round(window.innerHeight - row.bottom + gpsBadgeSpace()) + "px";   // Above the GPS accuracy, if it shows
     indicator.style.height = Math.round(row.bottom - row.top) + "px";
     indicator.style.maxWidth = Math.max(60, Math.round(row.left - 10 - 8)) + "px";
 }
 
 window.addEventListener("resize", function () { if (!indicator.hidden) place(); });
+window.addEventListener("gpsbadgechange", function () { if (!indicator.hidden) place(); });
 
 // ---------- A data server not answering ----------
 // A note above the loading notice for a few seconds, naming the server, so a
@@ -88,11 +90,13 @@ export function fetchWithin(url, seconds, cancel) {
 const ROW_NAMES = { lidar: "the LiDAR overlay", parcels: "Parcels", nhwalls: "NH Walls" };
 export function serviceProblem(server, turnedOff) {
     if (turnedOff) map.fire("featureoff", { group: turnedOff });
+    markDown(server, turnedOff);
     const now = Date.now();
     if (lastSaid[server] && now - lastSaid[server] < 60000 && !turnedOff) return;
     lastSaid[server] = now;
     notice.textContent = `${server} isn't responding right now, so ` + (turnedOff
-        ? `${ROW_NAMES[turnedOff]} can't be shown and ${turnedOff === "parcels" ? "were" : "was"} turned off. Try turning it on again later.`
+        ? `${ROW_NAMES[turnedOff]} can't be shown and ${turnedOff === "parcels" ? "were" : "was"} turned off. ` +
+          (PROBES[server] ? `You'll be offered to turn ${turnedOff === "parcels" ? "them" : "it"} back on when it's back.` : `Try turning ${turnedOff === "parcels" ? "them" : "it"} on again later.`)
         : "some of its map layers can't be shown. Please try again later.");
     notice.hidden = false;
     clearTimeout(noticeTimer);
@@ -109,7 +113,7 @@ function slowFit() {
 }
 
 // Whose server a tile layer's tiles come from
-function serverOf(layer) {
+export function serverOf(layer) {
     const url = layer._url || layer._fileUrl || (layer.options && layer.options.url) || "";
     if (/nhgeodata\.unh\.edu/.test(url)) return "NH GRANIT";
     if (/hgl\.harvard\.edu/.test(url)) return "Harvard's map library";
@@ -158,6 +162,171 @@ function watch(layer) {
     if (layer._map && layer.isLoading()) {
         loadingLayers.add(layer);
         update();
+    }
+}
+
+// ---------- A server that's down, until it answers again ----------
+// The first sign that a server is down (one of its layers' tiles mostly
+// failing, or its data not arriving) marks the whole server down, not just
+// that layer: every layer drawn from it is marked in the basemap list and the
+// panel (basemaps.js and panel.js, on the map's "servicestatus" event), with
+// the ones whose tiles for the view on screen are stored in this browser
+// (sw.js) marked as still showing (storedShare). A chip stays at the bottom
+// while it's down. A small request every 2 minutes (and when the connection
+// or the page comes back) asks whether it's back; when it is, the marks go and
+// a note offers to turn back on the rows it switched off (LiDAR, Parcels, NH
+// Walls: panel.js, on "featurerestore").
+// Only the servers with a way to ask (PROBES) are followed like this.
+
+const PROBES = {
+    // Any answer at all will do (it sends none while down): its list of image services
+    "NH GRANIT": "https://nhgeodata.unh.edu/image/rest/services/ImageServices?f=json"
+};
+const PROBE_EVERY_MS = 120000;
+const ROW_LABELS = { lidar: "the LiDAR overlay", parcels: "Parcels", nhwalls: "NH Walls" };
+const down = new Map();   // Server -> { off: [rows it switched off], timer }
+
+export function serverDown(server) {
+    return down.has(server);
+}
+
+export function serversDown() {
+    return [...down.keys()];
+}
+
+function markDown(server, turnedOff) {
+    if (!PROBES[server]) return;
+    let d = down.get(server);
+    if (!d) {
+        d = { off: [], timer: setInterval(() => probe(server), PROBE_EVERY_MS) };
+        down.set(server, d);
+        showChip();
+        map.fire("servicestatus", { server: server, down: true });
+    }
+    if (turnedOff && !d.off.includes(turnedOff)) d.off.push(turnedOff);
+}
+
+let probing = new Set();
+async function probe(server) {
+    if (!down.has(server) || probing.has(server)) return;
+    probing.add(server);
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 10000);
+    try {
+        // Not a tile (sw.js leaves it alone), never from a cache; "no-cors": an answer is all that's needed
+        await fetch(PROBES[server] + "&_=" + Date.now(), { mode: "no-cors", cache: "no-store", signal: stop.signal });
+    } catch (err) {
+        return;   // Still not answering
+    } finally {
+        clearTimeout(timer);
+        probing.delete(server);
+    }
+    back(server);
+}
+window.addEventListener("online", () => down.forEach((d, server) => probe(server)));
+document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") down.forEach((d, server) => probe(server));
+});
+
+function back(server) {
+    const d = down.get(server);
+    if (!d) return;
+    clearInterval(d.timer);
+    down.delete(server);
+    showChip();
+    map.fire("servicestatus", { server: server, down: false });
+    offerRestore(server, d.off);
+}
+
+// The chip while a server is down; a click explains
+const chip = document.createElement("button");
+chip.type = "button";
+chip.className = "service-chip";
+chip.hidden = true;
+document.body.appendChild(chip);
+chip.addEventListener("click", function () {
+    const server = serversDown()[0];
+    if (!server) return;
+    showNote(`${server} isn't responding, so its layers (the NH aerials, LiDAR, the old USGS topos, Parcels and NH Walls) can't load. ` +
+        `Places you've viewed before may still show from this browser's saved copies: the basemap list says which. Checking again every 2 minutes.`, 15000);
+});
+function showChip() {
+    const servers = serversDown();
+    chip.hidden = !servers.length;
+    chip.textContent = servers.length ? `⚠ ${servers.join(", ")} down` : "";
+    chip.title = servers.length ? "Click for what this means" : "";
+}
+
+function showNote(html, ms) {
+    notice.innerHTML = html;
+    notice.hidden = false;
+    clearTimeout(noticeTimer);
+    if (ms) noticeTimer = setTimeout(function () { notice.hidden = true; }, ms);
+}
+
+// Back: offer to turn on again the rows it had switched off
+function offerRestore(server, off) {
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    if (!off.length) {
+        showNote(`${esc(server)} is back: its layers can be shown again.`, 8000);
+        return;
+    }
+    const names = off.map(g => ROW_LABELS[g] || g);
+    const list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
+    showNote(`${esc(server)} is back. Turn ${esc(list)} on again?` +
+        `<span class="service-notice-buttons"><button type="button" data-restore="yes">Turn on</button><button type="button" data-restore="no">No thanks</button></span>`, 0);
+    notice.dataset.restore = off.join(",");
+}
+notice.addEventListener("click", function (e) {
+    const b = e.target.closest("[data-restore]");
+    if (b && b.dataset.restore === "yes" && notice.dataset.restore) {
+        map.fire("featurerestore", { groups: notice.dataset.restore.split(",") });
+    }
+    delete notice.dataset.restore;
+}, true);
+
+// How much of a tile layer's tiles for the view on screen are stored in this
+// browser (sw.js keeps every NH GRANIT and USGS tile viewed): 0 to 1, or 0
+// where there's no storage
+const TILE_CACHE = "hh-tiles";   // As sw.js
+export async function storedShare(layer) {
+    if (!("caches" in window) || !(layer instanceof L.TileLayer)) return 0;
+    const urls = viewTileUrls(layer);
+    if (!urls.length) return 0;
+    let cache;
+    try { cache = await caches.open(TILE_CACHE); } catch (err) { return 0; }
+    let n = 0;
+    for (const url of urls) if (await cache.match(url).catch(() => null)) n++;
+    return n / urls.length;
+}
+
+// The addresses of the tiles a tile layer would load for the view on screen
+function viewTileUrls(layer) {
+    const had = layer._map, hadZoom = layer._tileZoom;
+    if (!had) layer._map = map;   // Its tile addresses need the map and the tiles' zoom (both put back below)
+    try {
+        const z = layer._clampZoom ? layer._clampZoom(Math.round(map.getZoom())) : Math.round(map.getZoom());
+        if (!had) layer._tileZoom = z;
+        const size = layer.getTileSize();
+        const scale = map.getZoomScale(z, map.getZoom());
+        const pixels = map.getPixelBounds();
+        const min = pixels.min.multiplyBy(scale).unscaleBy(size).floor();
+        const max = pixels.max.multiplyBy(scale).unscaleBy(size).ceil().subtract([1, 1]);
+        const bounds = layer.options.bounds ? L.latLngBounds(layer.options.bounds) : null;
+        const urls = [];
+        for (let y = min.y; y <= max.y; y++) {
+            for (let x = min.x; x <= max.x; x++) {
+                const coords = L.point(x, y);
+                coords.z = z;
+                if (bounds && !bounds.intersects(layer._tileCoordsToBounds(coords))) continue;
+                urls.push(new URL(layer.getTileUrl(coords), location.href).href);
+            }
+        }
+        return urls.length > 60 ? [] : urls;   // Not for a huge view (zoomed far out)
+    } catch (err) {
+        return [];
+    } finally {
+        if (!had) { delete layer._map; layer._tileZoom = hadZoom; }
     }
 }
 

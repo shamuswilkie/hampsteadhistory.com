@@ -240,6 +240,15 @@
     position: relative;
     flex: 1;
     min-height: 0;
+    overflow: hidden;              /* Pictures sliding in and out (gallery.js slideTo) */
+}
+
+/* The picture sliding out (a copy: gallery.js slideTo) */
+.gallery-slide-ghost {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    pointer-events: none;
 }
 
 .gallery-stage {
@@ -472,3 +481,436 @@
     pointer-events: none;
 }
 .gallery-stage.gallery-settling .viewer-canvas { visibility: hidden; }
+
+/* ---------- Then & Now (compare.js) ---------- */
+
+/* The buttons over a picture that has a pair: top left of the single view */
+.gallery-tn-buttons {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    z-index: 11;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 4px 3px 10px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+}
+.gallery-tn-buttons[hidden] { display: none; }
+.gallery-tn-label {
+    margin-right: 4px;
+    font: 600 12px/1 system-ui, sans-serif;
+    white-space: nowrap;
+}
+.gallery-tn-buttons button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: #fff;
+    cursor: pointer;
+}
+.gallery-tn-buttons button[hidden] { display: none; }
+.gallery-tn-buttons button:hover { background: rgba(255, 255, 255, 0.18); }
+.gallery-tn-buttons button.on { background: #1976d2; }
+.gallery-tn-buttons svg { width: 24px; height: 24px; fill: currentColor; }
+
+/* The pair, over the picture (the zoom buttons and the picture itself step aside) */
+.gallery-compare {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: #1b1b1b;
+}
+.gallery-compare[hidden] { display: none; }
+
+/* A page in place of the picture (Street View: gallery.js item.embed) */
+.gallery-embed {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: #1b1b1b;
+}
+.gallery-embed[hidden] { display: none; }
+.gallery-embed iframe { width: 100%; height: 100%; border: 0; display: block; }
+.gallery-embedding .gallery-tools,
+.gallery-embedding .gallery-stage { visibility: hidden; }
+.gallery-comparing .gallery-tools,
+.gallery-comparing .gallery-stage { visibility: hidden; }
+
+/* Thumbnails with a pair: a badge */
+.gallery-thumb,
+.gallery-tile { position: relative; }
+.gallery-tn-badge {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(25, 118, 210, 0.9);
+    color: #fff;
+    font: 600 10px/1.5 system-ui, sans-serif;
+    pointer-events: none;
+}
+.gallery-tile .gallery-tn-badge { bottom: 30px; left: 10px; }
+.gallery-tile span.gallery-tn-badge { width: auto; min-width: 0; }
+
+/* The Then & Now view itself (compare.js; the editor's dialog uses it too) */
+.tn {
+    position: absolute;
+    inset: 0;
+    touch-action: none;            /* Its own drags and pinches (compare.js) */
+    user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+.tn-frame {
+    position: relative;
+    outline: none;
+    user-select: none;
+    touch-action: none;
+    cursor: pointer;
+}
+.tn[data-mode="vertical"] .tn-frame { cursor: ew-resize; }
+.tn[data-mode="horizontal"] .tn-frame { cursor: ns-resize; }
+.tn-frame img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;              /* The pair is the same view at the same shape */
+    pointer-events: none;
+}
+.tn-line {
+    position: absolute;
+    display: none;
+    background: #fff;
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+}
+.tn[data-mode="vertical"] .tn-line { display: block; top: 0; bottom: 0; width: 2px; margin-left: -1px; }
+.tn[data-mode="horizontal"] .tn-line { display: block; left: 0; right: 0; height: 2px; margin-top: -1px; }
+.tn-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 34px;
+    height: 34px;
+    margin: -17px 0 0 -17px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.45);
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.6);
+}
+.tn-knob::before,
+.tn-knob::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 0;
+    height: 0;
+    margin-top: -5px;
+    border: 5px solid transparent;
+}
+.tn-knob::before { left: 3px; border-right-color: #fff; }
+.tn-knob::after { right: 3px; border-left-color: #fff; }
+.tn[data-mode="horizontal"] .tn-knob { transform: rotate(90deg); }
+.tn-label {
+    position: absolute;
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font: 600 13px/1.4 system-ui, sans-serif;
+    transition: opacity 0.3s;
+    pointer-events: none;
+}
+.tn[data-mode="fade"] .tn-label { left: 10px; bottom: 10px; }
+.tn[data-mode="vertical"] .tn-label-then { left: 10px; bottom: 10px; }
+.tn[data-mode="vertical"] .tn-label-now { right: 10px; bottom: 10px; }
+.tn[data-mode="horizontal"] .tn-label-then { left: 10px; top: calc(10px + var(--tn-top-clear, 0px)); }
+/* In the gallery, the top label goes below its Then & Now buttons (top left)
+   when the picture reaches up under them: gallery.js sets --tn-top-clear */
+.tn[data-mode="horizontal"] .tn-label-now { left: 10px; bottom: 10px; }
+.tn-paused {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 6px 12px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font: 13px/1.4 system-ui, sans-serif;
+    pointer-events: none;
+}
+.tn-paused[hidden] { display: none; }
+
+/* Peek, spotlight and blend (compare.js) */
+.tn[data-mode="peek"] .tn-frame { cursor: pointer; }
+.tn[data-mode="spotlight"] .tn-frame { cursor: crosshair; }
+.tn[data-mode="blend"] .tn-frame { cursor: default; }
+.tn[data-mode="peek"] .tn-label,
+.tn[data-mode="spotlight"] .tn-label,
+.tn[data-mode="blend"] .tn-label { left: 10px; bottom: 10px; }
+.tn[data-mode="blend"] .tn-label { display: none; }   /* The slider's own ends (and middle) say which is which */
+.tn[data-mode="peek"] .tn-frame img { transition: opacity 0.15s; }
+.tn-ring {
+    position: absolute;
+    display: none;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 12px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+}
+.tn[data-mode="spotlight"] .tn-ring { display: block; }
+.tn-hint {
+    position: absolute;
+    left: 50%;
+    top: 10px;
+    transform: translateX(-50%);
+    padding: 3px 10px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font: 12px/1.4 system-ui, sans-serif;
+    white-space: nowrap;
+    transition: opacity 0.3s;
+    pointer-events: none;
+}
+.tn-hint:empty { display: none; }
+.tn-blend {
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    display: none;
+    align-items: center;
+    gap: 8px;
+    width: min(360px, calc(100% - 20px));
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font: 600 12px/1 system-ui, sans-serif;
+    cursor: default;
+}
+.tn[data-mode="blend"] .tn-blend { display: flex; }
+.tn-blend-track { position: relative; flex: 1; min-width: 0; display: flex; }
+.tn-blend input { flex: 1; min-width: 0; margin: 0; accent-color: #4da3ff; cursor: pointer; }
+/* Three or more: the middle ones above the slider, where they're shown alone */
+.tn-many .tn-blend { padding-top: 24px; }
+.tn-blend-mid {
+    position: absolute;
+    bottom: calc(100% + 5px);
+    transform: translateX(-50%);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* Phones: the buttons without their label, to fit */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    .gallery-tn-label { display: none; }
+    .gallery-tn-buttons { padding-left: 4px; }
+}
+
+/* Phones held sideways, in Then & Now: only the picture, the arrows and the
+   Then & Now buttons, in a column down the left (the bar, ribbon and zoom
+   buttons hide; ✕ leaves Then & Now and brings them back) */
+@media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+    .gallery.gallery-comparing .gallery-bar,
+    .gallery.gallery-comparing .gallery-resize,
+    .gallery.gallery-comparing .gallery-ribbon,
+    .gallery.gallery-comparing .gallery-original-link { display: none !important; }
+    .gallery.gallery-comparing .gallery-prev { left: 58px; }   /* Clear of the buttons' column */
+    .gallery.gallery-comparing .gallery-tn-buttons {
+        left: 4px;
+        top: 50%;
+        flex-direction: column;
+        padding: 4px;
+        transform: translateY(-50%);
+    }
+    .gallery.gallery-comparing .gallery-tn-label { display: none; }
+    .gallery.gallery-comparing .gallery-tn-buttons button { width: 40px; height: 40px; }
+    .gallery.gallery-comparing .gallery-compare { left: 52px; }
+    .gallery.gallery-comparing .tn-hint { top: 6px; }
+}
+
+/* Over Then & Now on a phone held sideways (where the top bar, with its own
+   full screen button, hides): a full screen button, top right (gallery.js) */
+.gallery-tn-fs {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    z-index: 11;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    cursor: pointer;
+}
+.gallery-tn-fs:hover { background: rgba(0, 0, 0, 0.8); }
+.gallery-tn-fs svg { width: 28px; height: 28px; }
+@media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+    .gallery-comparing .gallery-tn-fs:not([hidden]) { display: flex; }
+}
+
+/* A thumbnail with a Then & Now pair (gallery.js thumbHtml): the pair's
+   thumbnails, Then fading into Now and back, on the website's timing
+   (compare.js DEFAULT_TIMING: 1.6 s holds, 4 s fades, 11.2 s round) */
+.gallery-tn-thumb {
+    position: relative;
+    display: block;
+}
+.gallery-thumb .gallery-tn-thumb { height: 100%; }
+.gallery-tile .gallery-tn-thumb { width: auto; min-width: 0; overflow: visible; white-space: normal; }
+.gallery-tn-thumb img.gallery-tn-then {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    animation: gallery-tn-fade 11.2s linear infinite;
+}
+@keyframes gallery-tn-fade {
+    0%, 14.29% { opacity: 1; }
+    50%, 64.29% { opacity: 0; }
+    100% { opacity: 1; }
+}
+/* With a Then2: Then, Then2, Now and round again (16.8 s) */
+.gallery-tn-thumb img.gallery-tn-then2 {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    animation: gallery-tn-fade-3b 16.8s linear infinite;
+}
+.gallery-tn-thumb-3 img.gallery-tn-then { animation-name: gallery-tn-fade-3a; animation-duration: 16.8s; }
+@keyframes gallery-tn-fade-3a {
+    0%, 9.52% { opacity: 1; }
+    33.33%, 76.19% { opacity: 0; }
+    100% { opacity: 1; }
+}
+@keyframes gallery-tn-fade-3b {
+    0%, 42.86% { opacity: 1; }
+    66.67%, 99.9% { opacity: 0; }
+    100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .gallery-tn-thumb img.gallery-tn-then, .gallery-tn-thumb img.gallery-tn-then2 { animation: none; }
+}
+
+/* ---------- A photo's title and details, under it (item.info) ---------- */
+
+.gallery-info {
+    padding: 6px 14px 8px;
+    border-top: 1px solid #333;
+    background: #1d1d1d;
+}
+
+.gallery-info[hidden] {
+    display: none;
+}
+
+.gallery-info-title {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.gallery-info-line {
+    font-size: 13px;
+    color: #c4c4c4;
+}
+
+.gallery-info-line a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: rgba(255, 255, 255, 0.45);
+    text-underline-offset: 2px;
+}
+
+.gallery-info-line a:hover {
+    color: #fff;
+    text-decoration-color: #fff;
+}
+
+.gallery-info-line:empty {
+    display: none;
+}
+
+/* ---------- The set before or after (options.prev / options.next), at the ribbon's ends ---------- */
+
+.gallery-set {
+    flex: 0 0 auto;
+    align-self: stretch;
+    max-width: 180px;
+    padding: 4px 12px;
+    border: 1px dashed #777;
+    border-radius: 6px;
+    background: none;
+    color: #eee;
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.gallery-set:hover {
+    border-color: #bbb;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.gallery-set-label {
+    display: block;
+    font-size: 11px;
+    color: #b5b5b5;
+}
+
+/* Over the pictures (whose stacking compare.js sets) */
+.tn-line, .tn-label, .tn-ring, .tn-hint, .tn-paused, .tn-blend, .tn-chips { z-index: 5; }
+
+/* Spotlight with three or more pictures: what's in the circle (compare.js) */
+.tn-chips {
+    position: absolute;
+    left: 50%;
+    top: 38px;
+    transform: translateX(-50%);
+    display: none;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.6);
+}
+.tn-many[data-mode="spotlight"] .tn-chips { display: flex; }
+.tn-chips button {
+    padding: 3px 10px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: #ddd;
+    font: 12px/1.4 system-ui, sans-serif;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.tn-chips button:hover { background: rgba(255, 255, 255, 0.15); }
+.tn-chips button.on { background: #fff; color: #111; }
+
+/* A long badge ("Google Street View") stays inside a small thumbnail */
+.gallery-tn-badge { max-width: calc(100% - 12px); box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
