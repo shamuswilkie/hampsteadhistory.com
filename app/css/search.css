@@ -162,6 +162,19 @@
 .search-count { font-weight: 600; }
 .search-hint { color: #666; }
 
+/* ---------- Desktop map pages: top left, right of the Contribute button ---------- */
+/* (share.js sets left and top, lined up with the basemap, Share and Contribute buttons) */
+
+.search-control.top-left {
+    position: absolute;
+    left: 154px;
+    top: 10px;
+    z-index: 850;                  /* Over the buttons beside it (Leaflet gives controls 800); under the open Share box */
+}
+.top-left .search-below { left: 0; right: auto; }
+.top-left .search-float { align-self: flex-start; }
+body:has(.leaflet-control-layers-expanded) .search-control.top-left { visibility: hidden; }
+
 /* ---------- Phones and small screens: beside the gear ---------- */
 
 .search-control.beside-gear {

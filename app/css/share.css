@@ -21,6 +21,8 @@
 
 /* Opens over the button (and above the phone gear) */
 body.share-open .leaflet-top.leaflet-left { z-index: 1004; }
+/* The open Share box covers the buttons and search to its right */
+body.share-open .share-control:not(.contribute-control) { z-index: 1000; }   /* Leaflet gives every control 800 */
 .share-box {
     position: absolute;
     top: -2px;

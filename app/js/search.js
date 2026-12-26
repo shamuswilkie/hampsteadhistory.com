@@ -429,20 +429,32 @@ function updateFloats() {
 function updateButton() { show(); }
 function updateBox() { updateFloats(); }
 
-// Desktop: in the controls row, just left of the panel. Phones and small
+// Desktop: top left, to the right of the Contribute button (beside Share);
+// on the editor page (no Share or Contribute) in the controls row, just left
+// of the panel. Phones and small
 // screens (the gear's test): on its own beside the gear, since the row is
 // hidden until the gear is tapped.
 const smallScreen = window.matchMedia("(max-width: 768px), (hover: none) and (pointer: coarse)");
 
 function place() {
     const panel = document.getElementById("map-tools");
+    const corner = document.querySelector(".leaflet-top.leaflet-left");
+    const besideContribute = !!document.querySelector(".contribute-control");   // Not on the editor page
     if (smallScreen.matches) {
         if (root.parentNode !== document.body) document.body.appendChild(root);
+        root.classList.remove("top-left");
         root.classList.add("beside-gear");
-    } else {
+    } else if (besideContribute && corner) {
+        // Desktop map pages: top left, to the right of the Contribute button
+        // (share.js places it there and keeps it lined up)
         root.classList.remove("beside-gear");
+        root.classList.add("top-left");
+        if (root.parentNode !== corner) corner.appendChild(root);
+    } else {
+        root.classList.remove("beside-gear", "top-left");
         if (panel && root.nextSibling !== panel) panel.parentNode.insertBefore(root, panel);
     }
+    window.dispatchEvent(new Event("searchplaced"));
 }
 
 export function setupSearch() {

@@ -56,6 +56,7 @@
 // https://github.com/fengyuanchen/viewerjs), loaded the first time a gallery
 // opens. Its own toolbar and thumbnail strip are replaced by the gallery's.
 
+import { openContribute } from "../contribute/contribute.js";
 import { mountCompare, swipeGoes, COMPARE_MODES, COMPARE_ICONS, COMPARE_TITLES } from "./compare.js";
 
 const VIEWER_VERSION = "1.15.2";
@@ -604,6 +605,18 @@ function showCaption() {
             if (part.title) a.title = part.title;
             line.append(a);
         });
+        // item.info.correction: what the "Send a correction" link (the site's
+        // Contribute form) says it's about
+        if (item.info.correction) {
+            const a = document.createElement("a");
+            a.href = "#";
+            a.className = "gallery-correction";
+            a.textContent = "Send a correction";
+            a.title = "Know more about this photo, or see a mistake? Tell us";
+            a.addEventListener("click", function (e) { e.preventDefault(); openContribute({ kind: "feedback", about: item.info.correction }); });
+            if (line.textContent) line.append(" · ");
+            line.append(a);
+        }
     }
     const original = el.querySelector('[data-act="original"]');
     original.href = item.original || item.src;

@@ -197,7 +197,9 @@ export function landmarkGalleryItem(file) {
     const u = landmarkPhotoUrls(file);
     const d = photoDetails(file), title = photoTitle(file);
     return { src: u.screen, thumb: u.thumb, original: u.original, width: u.width, height: u.height, caption: title,
-             info: { title: title, line: detailsLine(d), parts: detailsParts(d) }, file: file,
+             info: { title: title, line: detailsLine(d), parts: detailsParts(d),
+                     // "Send a correction" under it (gallery.js), not in the editor
+                     correction: document.documentElement.dataset.preset === "edit" ? null : title + " (" + file + ")" }, file: file,
              compare: compareFor(file, photoSizes, landmarkPhotoUrls, (tag, inNames) => pairLabel(file, tag, inNames)) };
 }
 loadCatalog();

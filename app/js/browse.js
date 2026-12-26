@@ -25,6 +25,7 @@
 
 import { map } from "./map.js";
 import { openGallery, galleryKey } from "../../assets/gallery/gallery.js";
+import { openContribute } from "../../assets/contribute/contribute.js";
 import { loadCatalog, onCatalogChange, catalogPhotos, photoDetails, photoTitle, folderOf, folderInfo, orderedFolders,
          decadeOf, yearSortKey, photoMatches } from "./photocatalog.js";
 import { landmarkGalleryItem, landmarkPhotoUrls, allLandmarks, landmarkType, landmarkYears, browseLandmark,
@@ -167,6 +168,7 @@ function build() {
             </select>
         </div>
         <label class="browse-pairs"><input type="checkbox"> Show only Then &amp; Now images</label>
+        ${kind === "photos" ? `<button type="button" class="browse-contribute" title="Send us an old photo or postcard of Hampstead">＋ Contribute a photo or postcard</button>` : ""}
         <div class="browse-list"></div>
         <div class="browse-foot"></div>
         <div class="browse-resize" role="separator" aria-orientation="vertical" aria-label="Resize the browser"
@@ -196,6 +198,9 @@ function build() {
         }
     });
     mapButton = new Control().addTo(map);
+
+    // "Contribute a photo or postcard": the site's Contribute form
+    panel.querySelector(".browse-contribute")?.addEventListener("click", () => openContribute({ kind: "photo" }));
 
     const input = panel.querySelector(".browse-search input");
     let timer = null;

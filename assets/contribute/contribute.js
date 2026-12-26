@@ -56,7 +56,7 @@ function build() {
                 <button type="button" class="contribute-close" data-close aria-label="Close">×</button>
             </div>
             <div class="contribute-body">
-                <p class="contribute-intro">Send us a comment or correction, or share an old photo or postcard of Hampstead.</p>
+                <p class="contribute-intro">Send us a comment or correction, or contribute an old photo or postcard of Hampstead.</p>
 
                 <fieldset class="contribute-you">
                     <legend>About you</legend>
@@ -68,7 +68,7 @@ function build() {
                 <fieldset class="contribute-kind">
                     <legend>What are you sending?</legend>
                     <label class="contribute-choice"><input type="radio" name="kind" value="feedback" checked> Feedback or a correction</label>
-                    <label class="contribute-choice"><input type="radio" name="kind" value="photo"> A photo or postcard to share</label>
+                    <label class="contribute-choice"><input type="radio" name="kind" value="photo"> A photo or postcard to contribute</label>
                 </fieldset>
 
                 <div class="contribute-part" data-part="feedback">

@@ -207,10 +207,30 @@ if (presetName !== "edit") {
             b.style.width = Math.round(t.width) + "px";
             b.style.height = Math.round(t.height) + "px";
         });
-        document.documentElement.style.setProperty("--top-left-right", Math.round(t.right + 20 + 2 * t.width) + "px");
+        let right = t.right + 20 + 2 * t.width;
+        // Desktop: the search button next, to the right of Contribute (search.js puts it in this corner)
+        const search = document.querySelector(".search-control.top-left");
+        if (search) {
+            search.style.left = Math.round(right - corner.left + 10) + "px";
+            search.style.top = Math.round(t.top - corner.top) + "px";
+            search.style.setProperty("--top-button-size", Math.round(t.height) + "px");
+            if (!search.hidden && !search.classList.contains("browse-hidden")) right += 10 + Math.round(t.height);
+        }
+        document.documentElement.style.setProperty("--top-left-right", Math.round(right) + "px");
     };
     placeBeside();
     window.addEventListener("resize", placeBeside);
     document.querySelector(".basemap-control").addEventListener("mouseleave", () => requestAnimationFrame(placeBeside));
     new ResizeObserver(() => requestAnimationFrame(placeBeside)).observe(document.querySelector(".basemap-control"));
+    // The search button comes and goes (only when something searchable is on), and moves on resizing
+    const searchPlaced = () => {
+        requestAnimationFrame(placeBeside);
+        const search = document.querySelector(".search-control.top-left");
+        if (search && !search.dataset.watched) {
+            search.dataset.watched = "1";
+            new MutationObserver(() => requestAnimationFrame(placeBeside)).observe(search, { attributes: true, attributeFilter: ["hidden", "class"] });
+        }
+    };
+    window.addEventListener("searchplaced", searchPlaced);
+    searchPlaced();   // In case it was placed already
 }
