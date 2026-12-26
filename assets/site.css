@@ -51,6 +51,36 @@ main, .site-header, .site-footer {
     font-size: 1.1rem;
 }
 
+/* ---------- Contribute (the form itself: assets/contribute/) ---------- */
+
+.contribute-cta {
+    margin: 40px 0 8px;
+    padding: 20px 22px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+.contribute-cta h2 {
+    margin: 0 0 6px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.5rem;
+    font-weight: normal;
+}
+.contribute-cta p { margin: 0 0 14px; color: var(--muted); }
+.contribute-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.cta-button {
+    font: inherit;
+    font-size: 1rem;
+    padding: 9px 18px;
+    border-radius: 6px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+}
+.cta-button.secondary { background: #fff; color: var(--accent); }
+.cta-button:hover { filter: brightness(1.08); }
+
 /* ---------- Map buttons ---------- */
 
 .maps h2 {

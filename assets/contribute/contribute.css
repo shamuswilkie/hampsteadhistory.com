@@ -1,0 +1,78 @@
+/* "Contribute" form (assets/contribute/contribute.js): one dialog for the
+   landing page and the map pages, so it sets its own fonts and colors. */
+
+dialog.contribute {
+    width: min(620px, calc(100vw - 24px));
+    max-height: calc(100vh - 24px);
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.35);
+    background: #fff;
+    color: #2b2a27;
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+}
+dialog.contribute[open] { display: flex; flex-direction: column; }
+dialog.contribute::backdrop { background: rgba(20, 20, 20, 0.55); }
+
+.contribute-form { display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 24px); }
+.contribute-form[hidden] { display: none; }
+.contribute-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px 10px; border-bottom: 1px solid #e4e1da; }
+.contribute h2 { margin: 0; font: normal 1.35rem Georgia, "Times New Roman", serif; }
+.contribute-close { border: none; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: #6b6760; padding: 0 4px; }
+.contribute-body { padding: 12px 18px; overflow-y: auto; }
+.contribute-intro { margin: 0 0 10px; color: #6b6760; }
+
+.contribute fieldset { border: none; margin: 0 0 12px; padding: 0; }
+.contribute legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.contribute label { display: block; margin-bottom: 10px; font-size: 14px; }
+.contribute label > input, .contribute label > select, .contribute label > textarea { display: block; margin-top: 3px; }
+.contribute input:not([type="radio"]):not([type="checkbox"]):not([type="file"]),
+.contribute select,
+.contribute textarea {
+    font: inherit;
+    padding: 7px 9px;
+    border: 1px solid #c9c4ba;
+    border-radius: 5px;
+    background: #fff;
+    color: inherit;
+    width: 100%;
+    box-sizing: border-box;
+}
+.contribute textarea { resize: vertical; }
+.contribute input:focus, .contribute select:focus, .contribute textarea:focus { outline: 2px solid #2b579a; outline-offset: 0; border-color: #2b579a; }
+.contribute-you { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+.contribute-you legend { grid-column: 1 / -1; }
+.contribute-you label:first-of-type { grid-column: 1 / -1; }
+.contribute-row { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+@media (max-width: 520px) { .contribute-you, .contribute-row { grid-template-columns: 1fr; } }
+
+.contribute .contribute-choice, .contribute .contribute-check { display: flex; align-items: flex-start; gap: 8px; font-size: 15px; cursor: pointer; }
+.contribute .contribute-choice > input, .contribute .contribute-check > input { display: inline-block; margin-top: 4px; }
+.contribute-choice input, .contribute-check input { margin-top: 4px; }
+.contribute .req { color: #b3261e; }
+.contribute .opt { color: #6b6760; font-size: 13px; }
+.contribute-note { background: #f6f4ef; border-left: 3px solid #2b579a; padding: 8px 10px; margin-bottom: 12px; font-size: 14px; }
+.contribute-note strong { display: block; margin-bottom: 2px; }
+.contribute-files { margin: -4px 0 10px; font-size: 13px; }
+.contribute-files span { color: #6b6760; }
+.contribute .bad { color: #b3261e; }
+.contribute-privacy { color: #6b6760; font-size: 13px; margin: 4px 0 0; }
+.contribute .contribute-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+.contribute-foot { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; border-top: 1px solid #e4e1da; }
+.contribute-status { flex: 1; font-size: 13px; color: #2b579a; }
+.contribute-foot button {
+    font: inherit;
+    padding: 7px 16px;
+    border-radius: 5px;
+    border: 1px solid #c9c4ba;
+    background: #fff;
+    cursor: pointer;
+}
+.contribute-foot .contribute-send { background: #2b579a; border-color: #2b579a; color: #fff; }
+.contribute-foot button:disabled { opacity: 0.6; cursor: default; }
+.contribute-done { padding: 18px; }
+.contribute-done p { margin: 8px 0 14px; }
+.contribute-done .contribute-foot { border: none; padding: 0; justify-content: flex-end; }

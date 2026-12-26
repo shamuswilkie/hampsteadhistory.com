@@ -8,6 +8,9 @@
 // The button opens a small box with the link, a Copy button, and on phones
 // (and other browsers that offer it) a Share… button for the system's share
 // sheet. Not on the editor page.
+//
+// Beside it, the Contribute button (envelope) opens the site's feedback and
+// photo form.
 
 import { map } from "./map.js";
 import { loadSettings } from "./settings.js";
@@ -19,6 +22,7 @@ import { chosenLandmarkId, landmarksAvailable } from "./landmarks.js";
 import { historyOpenId } from "./history.js";
 import { autoClose } from "./utils.js";
 import { searchForLink } from "./search.js";
+import { openContribute } from "../../assets/contribute/contribute.js";
 
 // The address for the view on screen
 export function shareLink() {
@@ -142,6 +146,32 @@ const ShareControl = L.Control.extend({
     }
 });
 
+// Contribute button (to the right of Share): opens the site's feedback and
+// photo form (assets/contribute/contribute.js), with this view's link, so we
+// can tell what they were looking at
+const CONTRIBUTE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" ' +
+    'd="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/></svg>';
+
+const ContributeControl = L.Control.extend({
+    options: { position: "topleft" },
+    onAdd: function () {
+        const bar = L.DomUtil.create("div", "leaflet-bar leaflet-control share-control contribute-control");
+        const button = L.DomUtil.create("a", "share-button", bar);
+        button.href = "#";
+        button.title = "Send feedback or share a photo";
+        button.setAttribute("role", "button");
+        button.setAttribute("aria-label", "Send feedback or share a photo");
+        button.innerHTML = CONTRIBUTE_ICON;
+        L.DomEvent.disableClickPropagation(bar);
+        L.DomEvent.on(button, "click", e => {
+            L.DomEvent.preventDefault(e);
+            if (shareControl) shareControl.close();
+            openContribute({ page: shareLink() });
+        });
+        return bar;
+    }
+});
+
 let restartTimer = function () {};
 let shareControl = null;
 
@@ -163,17 +193,21 @@ if (presetName !== "edit") {
     // it, where it was easy to hit by mistake. The LiDAR slider beside the
     // panel starts after it (panel.css uses --top-left-right).
     // Same size as the basemap button, and level with it.
+    // The Contribute button goes to the right of Share, the same way
+    const contribute = new ContributeControl().addTo(map).getContainer();
     const placeBeside = function () {
         const basemaps = document.querySelector(".basemap-control");
         if (!basemaps || basemaps.classList.contains("leaflet-control-layers-expanded")) return;   // Measured closed
         const corner = bar.parentElement.getBoundingClientRect();
         const t = basemaps.getBoundingClientRect();
         if (!t.width) return;
-        bar.style.left = Math.round(t.right - corner.left + 10) + "px";
-        bar.style.top = Math.round(t.top - corner.top) + "px";
-        bar.style.width = Math.round(t.width) + "px";
-        bar.style.height = Math.round(t.height) + "px";
-        document.documentElement.style.setProperty("--top-left-right", Math.round(t.right + 10 + t.width) + "px");
+        [bar, contribute].forEach(function (b, i) {
+            b.style.left = Math.round(t.right - corner.left + 10 + i * (t.width + 10)) + "px";
+            b.style.top = Math.round(t.top - corner.top) + "px";
+            b.style.width = Math.round(t.width) + "px";
+            b.style.height = Math.round(t.height) + "px";
+        });
+        document.documentElement.style.setProperty("--top-left-right", Math.round(t.right + 20 + 2 * t.width) + "px");
     };
     placeBeside();
     window.addEventListener("resize", placeBeside);
