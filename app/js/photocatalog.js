@@ -33,6 +33,8 @@
 //                  { "Then": "1950", "Then2": "1952", "Now": "2025" } (set in
 //                  the editor's Then & Now window; none set: Then, Then2, Now)
 //     guessed      filled in from the file name and not checked yet
+//     review       marked in the editor as needing review (something to check at
+//                  the museum, say), with what to check in reviewNote; editor-only
 //
 // A photo that isn't listed (a new one) gets what its file name suggests
 // (guessDetails), marked as guessed. A Then & Now pair's two halves
@@ -108,6 +110,8 @@ export function catalogText(data) {
             PAIR_TAGS.forEach(k => { if (py[k]) out.pairYears[k] = String(py[k]).trim(); });
         }
         if (p.guessed) out.guessed = true;
+        if (p.review) out.review = true;
+        if (p.review && p.reviewNote && String(p.reviewNote).trim()) out.reviewNote = String(p.reviewNote).trim();
         photos[k] = out;
     });
     return JSON.stringify({
@@ -135,7 +139,7 @@ export function fileOf(path) {
 // Its details: the catalog's, or else what its name suggests (guessed)
 export function photoDetails(path) {
     const listed = catalog && catalog.photos[path];
-    if (listed) return Object.assign(Object.fromEntries(DETAIL_FIELDS.map(k => [k, ""])), { tags: [] }, listed);
+    if (listed) return Object.assign(Object.fromEntries(DETAIL_FIELDS.map(k => [k, ""])), { tags: [], reviewNote: "" }, listed);
     return Object.assign(guessDetails(path), { guessed: true, unlisted: true });
 }
 

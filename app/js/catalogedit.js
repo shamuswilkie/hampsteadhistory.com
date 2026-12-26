@@ -6,7 +6,13 @@
 // the photos panel. Photos on the left (grouped by folder; a dot marks one
 // whose details were guessed from its file name and not checked yet), the
 // chosen photo's details on the right. "Show" narrows the list to the ones
-// still to check, or missing a year, type or source.
+// still to check, marked "Needs review", or missing a year, type or source.
+// A guessed photo stays "not checked yet" until its "It's right" is pressed,
+// even after changes; "Needs review" is set and cleared only by hand.
+//
+// "Delete photo…" says what shows the photo (landmarks, cameras, histories,
+// a folder cover, its Then & Now photos), then takes it off all of them and
+// moves its files to "Deleted photos" in the website folder.
 //
 // Changes are kept in this browser until the editor's Save, which writes
 // app/data/PhotoCatalog.json (the old one kept in backups/), like the rest.
@@ -192,6 +198,7 @@ function folders() {
 
 function problemOf(d, show) {
     if (show === "check") return d.guessed;
+    if (show === "review") return d.review;
     if (show === "year") return !d.year;
     if (show === "type") return !d.type;
     if (show === "source") return !d.source && !d.contributor;
@@ -253,6 +260,7 @@ function build() {
             <label>Show <select data-cat="show">
                 <option value="all">All photos</option>
                 <option value="check">Not checked yet</option>
+                <option value="review">Needs review</option>
                 <option value="year">No year</option>
                 <option value="type">No type</option>
                 <option value="source">No source or contributor</option>
@@ -305,7 +313,9 @@ function renderGrid() {
     const list = listed();
     const all = allPhotos();
     const toCheck = all.filter(p => photoDetails(p).guessed).length;
-    el.querySelector(".cat-count").textContent = `${list.length} of ${all.length} photos` + (toCheck ? ` · ${toCheck} not checked yet` : " · all checked");
+    const toReview = all.filter(p => photoDetails(p).review).length;
+    el.querySelector(".cat-count").textContent = `${list.length} of ${all.length} photos` + (toCheck ? ` · ${toCheck} not checked yet` : " · all checked") +
+        (toReview ? ` · ${toReview} need${toReview === 1 ? "s" : ""} review` : "");
     const groups = {};
     list.forEach(p => (groups[groupOf(p)] = groups[groupOf(p)] || []).push(p));
     let html;
@@ -356,9 +366,16 @@ function tileHtml(path) {
     const d = photoDetails(path);
     return `<button type="button" class="cat-tile${path === view.photo && !view.folderForm ? " current" : ""}" data-photo="${esc(path)}" title="${esc(fileOf(path))}">
         <img ${api.imgAttrs(path, 300, "thumb")} alt="">
-        <span class="cat-tile-title">${d.guessed ? `<i class="cat-dot" title="Guessed from the file name: not checked yet"></i>` : ""}${esc(d.title || fileOf(path))}</span>
+        <span class="cat-tile-title">${tileTitleHtml(d, path)}</span>
         <span class="cat-tile-line">${esc((view.group === "source" ? [pageLabel(d.page) || "no page yet", d.year] : [d.year, d.type, d.source]).filter(Boolean).join(" · ") || "—")}</span>
     </button>`;
+}
+
+// A tile's title, after its marks: ⚑ needs review, • not checked yet
+function tileTitleHtml(d, path) {
+    return (d.review ? `<i class="cat-flag" title="Needs review${d.reviewNote ? ": " + esc(d.reviewNote) : ""}">⚑</i>` : "") +
+        (d.guessed ? `<i class="cat-dot" title="Guessed from the file name: not checked yet"></i>` : "") +
+        esc(d.title || fileOf(path));
 }
 
 // The values already used for a field, for its suggestions
@@ -386,6 +403,10 @@ function renderForm() {
     form.innerHTML = `
         <div class="cat-preview" data-full="${esc(path)}" title="Click to see it full size in its own window"><img ${api.imgAttrs(path, 900, "screen")} alt=""></div>
         <div class="cat-file">${esc(path)}</div>
+        <div class="cat-review${d.review ? " on" : ""}">
+            <label class="cat-check"><input type="checkbox" name="review"${d.review ? " checked" : ""}> Needs review</label>
+            <input name="reviewNote" value="${esc(d.reviewNote)}" placeholder="What to check (at the museum, say)"${d.review ? "" : " hidden"}>
+        </div>
         ${d.guessed ? `<div class="cat-guessed">Guessed from the file name. Check it, then
             <button type="button" data-cat="checked">It's right</button></div>` : ""}
         <label>Title <input name="title" value="${esc(d.title)}"></label>
@@ -423,8 +444,47 @@ function renderForm() {
             <span class="cat-grow"></span>
             <button type="button" data-cat="cover" title="Show this photo for its folder in the browser">${folderInfo(folderOf(path)).cover === path ? "Folder's cover ✓" : "Use as folder cover"}</button>
             <button type="button" data-cat="guess" title="Fill in the details again from the file name (replaces what's here)">From file name</button>
+            <button type="button" data-cat="delete" class="cat-delete" title="Delete this photo from the website, and from every landmark, camera and history showing it (says what first)">Delete photo…</button>
         </div>`;
     api.fillImages(form);
+}
+
+// ---------- Deleting a photo ----------
+// Says everything that shows it first; then the editor takes it off them and
+// moves its files out of the website (edit.js deletePhotoEverywhere), and its
+// details go from the catalog. The files can be had back from "Deleted photos"
+// in the website folder; the rest are unsaved changes until Save.
+async function deletePhoto(path) {
+    if (!path) return;
+    const refs = await api.references(path);
+    const covers = working.folders.filter(f => f.cover === path).map(f => f.name || f.folder || "(top folder)");
+    const list = (label, items) => items.length ? `\n${label}:\n${items.map(x => "   • " + x).join("\n")}\n` : "";
+    const shown = refs.landmarks.length + refs.cameras.length + refs.histories.length + covers.length;
+    const text = `Delete this photo?\n\n${path}\n` +
+        (shown ? "\nIt's taken off everything that shows it:\n" : "\nNothing else shows it.\n") +
+        list("Landmarks", refs.landmarks) + list("Cameras", refs.cameras) + list("Written histories (the picture or link to it)", refs.histories) +
+        list("Folder cover of", covers) +
+        list("Its Then & Now photos, deleted with it", refs.pair) +
+        "\nIts photo details are deleted. Its file" + (refs.pair.length ? "s go" : " goes") +
+        " to \"Deleted photos\" in your website folder (get " + (refs.pair.length ? "them" : "it") + " back from there if need be). The rest are unsaved changes until you Save.";
+    if (!api.canDelete()) {
+        alert(text.replace("Delete this photo?", "To delete this photo, choose your website folder first (Folder… in the editor panel): its file is moved out of the website.\n\nWhat deleting it would do:"));
+        return;
+    }
+    if (!confirm(text)) return;
+    const list2 = [...el.querySelectorAll(".cat-tile")].map(b => b.dataset.photo);
+    const next = list2[list2.indexOf(path) + 1] || list2[list2.indexOf(path) - 1] || null;
+    let problem = "";
+    try { problem = await api.deletePhoto(path); } catch (err) { alert(err.message); return; }
+    [path].concat(refs.pair).forEach(p => delete working.photos[p]);
+    working.folders.forEach(f => { if (f.cover === path) f.cover = ""; });
+    store();
+    view.photo = next;
+    renderGrid();
+    renderForm();
+    scrollToCurrent();
+    api.changed();
+    if (problem) alert(problem);
 }
 
 // ---------- A photo's Then & Now years (the editor's Then & Now window) ----------
@@ -561,8 +621,8 @@ function setField(name, value) {
     const e = entry(view.photo);
     if (name === "tags") e.tags = value.split(",").map(s => s.trim()).filter(Boolean);
     else if (name === "onlinePage") e.onlinePage = shortOnlinePage(value, e.source);
+    else if (name === "review") { if (value) e.review = true; else { delete e.review; delete e.reviewNote; } }
     else e[name] = value;
-    delete e.guessed;   // Looked at
     store();
     if (name === "source") showOnlineLink(e);
     else if (name === "page" || name === "onlinePage") showOnlineLink(e, true);
@@ -605,12 +665,21 @@ function onInput(e) {
         return;
     }
     if (t.tagName === "SELECT") return;   // onChange
+    if (t.name === "review") {
+        setField("review", t.checked);
+        const note = el.querySelector('.cat-form [name="reviewNote"]');
+        note.hidden = !t.checked;
+        if (t.checked) note.focus(); else note.value = "";
+        t.closest(".cat-review").classList.toggle("on", t.checked);
+        renderGrid();
+        return;
+    }
     setField(t.name, t.value);
     // The tile follows (title, year...) without redrawing the form being typed in
     const tile = el.querySelector(`.cat-tile[data-photo="${CSS.escape(view.photo)}"]`);
     if (tile) {
         const d = photoDetails(view.photo);
-        tile.querySelector(".cat-tile-title").textContent = d.title || fileOf(view.photo);
+        tile.querySelector(".cat-tile-title").innerHTML = tileTitleHtml(d, view.photo);
         tile.querySelector(".cat-tile-line").textContent = [d.year, d.type, d.source].filter(Boolean).join(" · ") || "—";
     }
     if (t.name === "year") {
@@ -689,6 +758,7 @@ function onClick(e) {
         renderForm();
         scrollToCurrent();
     }
+    if (act === "delete") deletePhoto(view.photo);
     if (act === "guess") {
         if (!confirm("Fill this photo's details in again from its file name? What's here now is replaced.")) return;
         working.photos[view.photo] = Object.assign(guessDetails(view.photo), { guessed: true });

@@ -1138,11 +1138,18 @@ body:has(.leaflet-control-layers-expanded) .edit-panel { display: none; }
 .cat-preview[data-full] { cursor: zoom-in; }
 .cat-preview img { display: block; width: 100%; max-height: 300px; object-fit: contain; background: #111; border-radius: 4px; }
 .cat-file { font-size: 11px; color: #999; word-break: break-all; }
+.cat-review { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 10px; border-radius: 5px; border: 1px solid #555; }
+.cat-review.on { background: #5a2a14; border-color: #b8613a; color: #ffd9c4; }
+.cat-review .cat-check { display: flex; align-items: center; gap: 6px; flex-direction: row; margin: 0; font-weight: 600; cursor: pointer; }
+.cat-review .cat-check input { width: auto; margin: 0; }
+.cat-review input[name="reviewNote"] { flex: 1 1 200px; min-width: 0; }
+.cat-flag { font-style: normal; color: #ff9a62; margin-right: 4px; }
 .cat-guessed { padding: 8px 10px; border-radius: 5px; background: #4a3c12; color: #f6e3a8; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cat-hint { color: #999; font-size: 11px; }
 .cat-hint.warn { color: #ff9b8a; }
 .cat-used { font-size: 12px; color: #bbb; }
 .cat-buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cat-buttons .cat-delete { color: #ff9a8a; border-color: #8a3a30; }
 .cat-none { color: #aaa; padding: 20px; }
 .cat-folders-head { margin: 0 0 4px; font-size: 15px; }
 .cat-folders-head small { font-weight: 400; color: #aaa; }

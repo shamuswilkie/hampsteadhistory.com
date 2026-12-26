@@ -3909,8 +3909,115 @@ const CATALOG_API = {
     changed: function () {
         refreshPanel();
         if (sorter) sorterLabels();
-    }
+    },
+    references: photoReferences,
+    deletePhoto: deletePhotoEverywhere,
+    canDelete: () => !!photosDir
 };
+
+// ---------- Deleting a photo (Photo details: Delete photo…) ----------
+// What shows a photo: the landmarks and cameras with it among their photos
+// (shown, hidden or starred), its Then & Now files, and the landmarks'
+// written histories that show or link it (photo:…)
+async function photoReferences(file) {
+    const out = { landmarks: [], cameras: [], pair: [], histories: [] };
+    ["landmarks", "photospots"].forEach(function (key) {
+        if (!data[key]) return;
+        data[key].features.forEach(function (f) {
+            const p = f.properties;
+            if (data[key].removed.has(p.id)) return;
+            if (layerPhotos(key, p).includes(file) || p.Photo === file || hiddenOf(p).includes(file)) {
+                out[key === "landmarks" ? "landmarks" : "cameras"].push(LAYERS[key].name(p));
+            }
+        });
+    });
+    const pair = filePair("photos", file);
+    if (pair) out.pair = [pair.then, ...pair.more.map(m => m.file), pair.now].filter(Boolean);
+    if (data.landmarks) {
+        const ids = new Set(data.landmarks.features.map(f => String(f.properties.id)).concat(Object.keys(historyEdits)));
+        const pattern = photoLinkPattern(file);
+        for (const id of ids) {
+            const text = id in historyEdits ? historyEdits[id] : await loadHistoryText(id);
+            if (!text || !pattern.test(text)) continue;
+            pattern.lastIndex = 0;
+            const f = data.landmarks.byId.get(Number(id)) || data.landmarks.byId.get(id);
+            out.histories.push(f ? LAYERS.landmarks.name(f.properties) : "landmark " + id);
+        }
+    }
+    return out;
+}
+
+function photoLinkPattern(file) {
+    return new RegExp("photo:" + file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:#\\w+)?(?=[)\\s\"'#]|$)", "g");
+}
+
+// Deletes the photo: off every landmark and camera and out of the histories
+// (unsaved changes, kept until Save, like any other), and its file and its
+// Then & Now files moved out of the website, to "Deleted photos" in the website
+// folder (same subfolders), with the site's smaller copies of them deleted.
+// Returns a note of what was done.
+async function deletePhotoEverywhere(file) {
+    if (!photosDir) throw new Error("Choose your website folder first (Folder… in the editor panel)");
+    const pair = filePair("photos", file);
+    const files = [file].concat(pair ? [pair.then, ...pair.more.map(m => m.file), pair.now].filter(Boolean) : []);
+    const gone = new Set(files);
+    // Off the landmarks and cameras
+    ["landmarks", "photospots"].forEach(function (key) {
+        if (!data[key]) return;
+        let touched = false;
+        data[key].features.forEach(function (f) {
+            const p = f.properties;
+            const photos = layerPhotos(key, p);
+            if (!photos.some(x => gone.has(x)) && !gone.has(p.Photo) && !hiddenOf(p).some(x => gone.has(x))) return;
+            const kept = photos.filter(x => !gone.has(x));
+            p.Photos = kept.length ? kept.join(",") : null;
+            if (p.HiddenPhotos) { const h = hiddenOf(p).filter(x => !gone.has(x)); p.HiddenPhotos = h.length ? h.join(",") : null; }
+            if (p.Photo && (gone.has(p.Photo) || !kept.includes(p.Photo))) p.Photo = kept[0] || null;
+            touched = true;
+            if (selected && selected.key === key && selected.id === p.id) record(true);
+        });
+        if (touched) { changed(key); redraw(key); }
+    });
+    // Out of the histories: a picture of it goes (its line), a link to it keeps its words
+    if (data.landmarks) {
+        const ids = new Set(data.landmarks.features.map(f => String(f.properties.id)).concat(Object.keys(historyEdits)));
+        const esc = file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const picture = new RegExp("!\\[[^\\]]*\\]\\(photo:" + esc + "(?:#\\w+)?\\)[ \\t]*\\n?", "g");
+        const link = new RegExp("\\[([^\\]]*)\\]\\(photo:" + esc + "(?:#\\w+)?\\)", "g");
+        for (const id of ids) {
+            const text = id in historyEdits ? historyEdits[id] : await loadHistoryText(id);
+            if (!text) continue;
+            const out = text.replace(picture, "").replace(link, "$1").replace(/\n{3,}/g, "\n\n");
+            if (out === text) continue;
+            historyEdits[id] = out;
+            if (writerId !== null && String(writerId) === id) { writerText.value = out; writerText.dispatchEvent(new Event("input")); }
+        }
+        writeLocal(HISTORY_KEY, historyEdits);
+    }
+    // The files: moved to Deleted photos/, their screen and thumbs copies deleted
+    const top = await photoDir("photos");
+    const bin = await photosDir.getDirectoryHandle("Deleted photos", { create: true });
+    const failed = [];
+    for (const path of files) {
+        const parts = path.split("/");
+        try {
+            let from = top, to = bin;
+            for (const part of parts.slice(0, -1)) { from = await from.getDirectoryHandle(part); to = await to.getDirectoryHandle(part, { create: true }); }
+            await moveFile(from, to, parts[parts.length - 1]);
+        } catch (err) { failed.push(path); }
+        for (const copies of ["screen", "thumbs"]) {
+            try {
+                let dir = await top.getDirectoryHandle(copies);
+                for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
+                await dir.removeEntry(parts[parts.length - 1].replace(/\.[^.]+$/, "") + ".webp");
+            } catch (err) { /* No copy */ }
+        }
+    }
+    await loadPhotoFiles();
+    if (selected) renderForm();
+    refreshPanel();
+    return failed.length ? `Couldn't move ${failed.join(", ")} (not in the website folder?).` : "";
+}
 
 // ---------- Landmark histories (history.js) ----------
 // A landmark's written history is a Markdown file, content/landmarks/<id>.md
